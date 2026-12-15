@@ -8,7 +8,15 @@ if(!fileopen(folder+"worker.fs","r"))return 0;
 string codeText="";
 while(!endoffile())codeText+=filereadline()+"\n";
 fileclose();
-treenode worker=views().subnodes.assert("FlexSimMCPWorker");
+// views() is a virtual root. Adding a child directly hides FlexSim's native
+// view paths and leaves the New command unable to open Model Units.
+treenode parentView=views().find("standardviews");
+if(!parentView){
+    if(fileopen(folder+"error.txt","w")){fpt("missing_standardviews");fileclose();}
+    return 0;
+}
+treenode scope=parentView.subnodes.assert("FlexSimMCP___SESSION__");
+treenode worker=scope.subnodes.assert("worker");
 worker.value=codeText;
 switch_flexscript(worker,1);
 buildnodeflexscript(worker);
