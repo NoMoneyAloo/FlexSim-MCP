@@ -1,0 +1,1 @@
+"""Windows FlexSim live adapter."""
