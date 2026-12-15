@@ -9,3 +9,14 @@ __pycache__/
 logs/
 dist/
 *.egg-info/
+
+# Local caches, credentials and machine-specific settings
+.ruff_cache/
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+.codex/
+flexsim-mcp.install.json

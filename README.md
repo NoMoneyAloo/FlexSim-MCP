@@ -41,3 +41,7 @@ Source1 → Queue1 → Processor1 → Processor2 → Processor3 → Sink1。首�
 ## 文件
 
 [安裝與移除](docs/INSTALLATION.md) · [指令範例](docs/USAGE.md) · [工具清單](docs/TOOLS.md) · [測試結果](docs/TEST_REPORT.md) · [故障排除](docs/TROUBLESHOOTING.md) · [可行性](docs/FEASIBILITY.md) · [技術架構](docs/ARCHITECTURE.md) · [後續擴充](docs/ROADMAP.md) · [Skill](skills/flexsim/SKILL.md)
+
+## 本機版本紀錄
+
+在已建立 Git 儲存庫的專案目錄執行 `git log --oneline --decorate -10` 查看最近十次更新，或用 `git diff --stat v0.1.1 v0.2.0` 比較兩版。最初三個版本從原始發行包補建，提交日期是匯入日期。模型檔保留在發行 ZIP，雜湊可由 [範例驗收資料](examples/results.json) 核對。ZIP 不含 Git 歷史。
