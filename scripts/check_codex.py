@@ -11,6 +11,7 @@ from configure import ROOT, codex_exe
 CALLS = (
     "flexsim_connect",
     "flexsim_get_model_info",
+    "flexsim_get_capabilities",
     "flexsim_list_objects",
     "flexsim_get_connections",
     "flexsim_get_statistics",
@@ -44,7 +45,9 @@ class AppServer:
             packet = json.loads(line)
             if "method" in packet:
                 if "id" in packet:
-                    raise RuntimeError(f"{method} 要求額外授權或互動，本檢查不會自動同意。")
+                    raise RuntimeError(
+                        f"{method} 要求額外授權或互動，本檢查不會自動同意。"
+                    )
                 continue
             if packet.get("id") == self.seq:
                 if "error" in packet:
@@ -70,7 +73,9 @@ class AppServer:
                 return {t["name"]: t for t in row["tools"].values()}
             status = row.get("runtimeStatus")
             if match := re.search(r"os error (\d+)", row.get("toolsError") or ""):
-                raise RuntimeError(f"Codex 無法啟動 flexsim，Windows 錯誤碼 {match[1]}。")
+                raise RuntimeError(
+                    f"Codex 無法啟動 flexsim，Windows 錯誤碼 {match[1]}。"
+                )
             if row.get("toolsError") or status not in {None, "notStarted", "starting"}:
                 raise RuntimeError(f"Codex 未取得 flexsim 工具。狀態為 {status}。")
             await asyncio.sleep(0.4)
@@ -107,24 +112,40 @@ def summarize(tool, data):
         "unit",
         "state",
         "generation",
+        "bridge_build",
+        "bridge_version",
+        "last_entry",
+        "overall_mean",
         "total",
         "next_offset",
     )
-    summary = {k: data[k] for k in fields if k in data and not isinstance(data[k], (list, dict))}
+    summary = {
+        k: data[k]
+        for k in fields
+        if k in data and not isinstance(data[k], (list, dict))
+    }
     if tool == "flexsim_list_objects":
         summary["names"] = [row["name"] for row in data["objects"][:12]]
         summary["process_times"] = {
             row["name"]: value
             for row in data["objects"][:12]
-            if isinstance(value := row.get("properties", {}).get("ProcessTime"), (int, float))
+            if isinstance(
+                value := row.get("properties", {}).get("ProcessTime"), (int, float)
+            )
         }
     elif tool == "flexsim_get_connections":
         if "connections" in data:
             summary["returned"] = len(data["connections"])
-            summary["flow"] = [[edge["source"], edge["target"]] for edge in data["connections"][:12]]
+            summary["flow"] = [
+                [edge["source"], edge["target"]] for edge in data["connections"][:12]
+            ]
     elif tool == "flexsim_get_statistics":
         summary["observations"] = [
-            {k: row[k] for k in ("name", "input", "output", "processing_utilization") if k in row}
+            {
+                k: row[k]
+                for k in ("name", "input", "output", "processing_utilization")
+                if k in row
+            }
             for row in data["objects"][:12]
         ]
     for key in (
@@ -156,9 +177,14 @@ async def verify(app, instance_id, report):
     await app.send({"method": "initialized"})
     version = re.search(r"\d+\.\d+\.\d+", result["userAgent"])
     report["codex"] = version[0] if version else "initialized"
-    result = await app.request("skills/list", {"cwds": [str(ROOT)], "forceReload": True})
+    result = await app.request(
+        "skills/list", {"cwds": [str(ROOT)], "forceReload": True}
+    )
     skills = [
-        s for row in result["data"] for s in row["skills"] if s["name"] == "flexsim" and s["enabled"]
+        s
+        for row in result["data"]
+        for s in row["skills"]
+        if s["name"] == "flexsim" and s["enabled"]
     ]
     report["skill"] = [{"name": "flexsim", "scope": s["scope"]} for s in skills]
     result = await app.request(
@@ -174,18 +200,30 @@ async def verify(app, instance_id, report):
     if schema.get("type") == "integer":
         instance_id = int(instance_id)
     report["calls"] = {}
-    for tool in CALLS:
+    calls = list(CALLS)
+    for tool in calls:
         params = {"instance_id": instance_id} if tool == "flexsim_connect" else {}
+        if tool == "flexsim_get_arrival_schedule":
+            params = {"name": "Source1"}
         data = await app.read(thread_id, tool, params)
-        if str(data.get("instance_id", data.get("session", instance_id))) != str(instance_id):
+        if str(data.get("instance_id", data.get("session", instance_id))) != str(
+            instance_id
+        ):
             raise RuntimeError("目前執行個體與指定目標不同。")
         report["calls"][tool] = summarize(tool, data)
+        if tool == "flexsim_connect" and data.get("bridge_version", 0) >= 3:
+            calls.append("flexsim_list_library")
+            if report.get("check_job_shop"):
+                calls.extend(
+                    ("flexsim_get_arrival_schedule", "flexsim_get_cycle_times")
+                )
     if not skills:
         raise RuntimeError("Codex 未找到已啟用的 flexsim Skill。")
 
 
 async def run(args):
     report = {"ok": False, "transport": "codex app-server stdio"}
+    report["check_job_shop"] = args.job_shop
     proc = await asyncio.create_subprocess_exec(
         codex_exe(args.codex),
         "app-server",
@@ -202,8 +240,18 @@ async def run(args):
         report["ok"] = True
     except TimeoutError:
         report["error"] = f"超過 {args.timeout} 秒。"
-    except (RuntimeError, KeyError, TypeError, ValueError, IndexError, OSError, AttributeError) as exc:
-        report["error"] = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
+    except (
+        RuntimeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        IndexError,
+        OSError,
+        AttributeError,
+    ) as exc:
+        report["error"] = (
+            str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
+        )
     finally:
         proc.stdin.close()
         try:
@@ -217,12 +265,19 @@ async def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--job-shop", action="store_true", help="Also read a finished MCP job shop"
+    )
     parser.add_argument("--codex", help="Path to codex.exe")
     parser.add_argument("--instance-id", required=True)
-    parser.add_argument("--timeout", type=int, default=90, help="Total timeout in wall-clock seconds")
+    parser.add_argument(
+        "--timeout", type=int, default=90, help="Total timeout in wall-clock seconds"
+    )
     arguments = parser.parse_args()
     if not arguments.instance_id.strip() or not 1 <= arguments.timeout <= 600:
-        parser.error("--instance-id must be non-empty and --timeout must be in [1, 600].")
+        parser.error(
+            "--instance-id must be non-empty and --timeout must be in [1, 600]."
+        )
     try:
         sys.exit(asyncio.run(run(arguments)))
     except (OSError, RuntimeError) as error:

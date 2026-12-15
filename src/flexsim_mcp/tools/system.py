@@ -2,6 +2,7 @@ import psutil
 
 from ..config import installation
 from ..protocol import BridgeError, exchange, instances
+from ..validation import BASE_KINDS, CLASS_PATHS
 
 
 def running_processes():
@@ -24,7 +25,9 @@ def register(tool, client):
         rows = []
         for info in instances():
             try:
-                rows.append(info | client.describe(exchange(info, 0, "hello", {}, timeout=2)))
+                rows.append(
+                    info | client.describe(exchange(info, 0, "hello", {}, timeout=2))
+                )
             except BridgeError as exc:
                 rows.append(info | {"error": exc.code})
         return {"processes": running_processes(), "instances": rows}
@@ -62,8 +65,22 @@ def register(tool, client):
         state = client.request("status") if client.info else {}
         version = state.get("bridge_version", 1) if state else None
         extended = version is not None and version >= 2
+        recipes = version is not None and version >= 3
         return {
-            "classes": ["Source", "Queue", "Processor", "Sink"],
+            "classes": list(CLASS_PATHS if recipes else BASE_KINDS),
+            "server_build": "0.2.0",
+            "bridge_build": state.get("bridge_build"),
+            "library": recipes,
+            "arrival_schedule": recipes,
+            "job_shop": recipes,
+            "agv_grid_5x4": recipes,
+            "event_count": recipes,
+            "core_classes": list(BASE_KINDS),
+            "delete_object": recipes,
+            "clear_model": recipes,
+            "removal_scope": "preview, confirm, disconnected empty core objects at t=0 only"
+            if recipes
+            else None,
             "scope": "top-level 3D",
             "bridge_version": version,
             "global_tables": extended,
@@ -80,7 +97,18 @@ def register(tool, client):
                 "arbitrary_flexscript",
                 "trigger_edit",
                 "compiler_console",
-                "delete_object",
+                *(
+                    []
+                    if recipes
+                    else [
+                        "delete_object",
+                        "clear_model",
+                        "arrival_schedule",
+                        "job_shop",
+                        "agv_grid",
+                        "library",
+                    ]
+                ),
                 "center_port",
                 "unbridged_attach",
             ],

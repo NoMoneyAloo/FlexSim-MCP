@@ -2,7 +2,6 @@ import json
 import math
 import os
 import time
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -99,7 +98,10 @@ def test_process_uncertainty():
 
 
 def test_production_worker_is_closed_set():
-    worker = (Path(__file__).resolve().parents[2] / "bridge/worker.fs").read_text("utf8")
+    from flexsim_mcp.launcher import bridge_source
+
+    worker = bridge_source("worker.fs")
+    assert "__CREATE_KEYS__" not in worker and "// @operations" not in worker
     for forbidden in (
         "executefsfile(",
         "executefsnode(",

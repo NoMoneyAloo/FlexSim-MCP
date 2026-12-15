@@ -15,6 +15,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from flexsim_mcp.config import RUNTIME, installation
+from flexsim_mcp.launcher import bridge_source
 from flexsim_mcp.protocol import private_folder
 
 
@@ -55,7 +56,7 @@ def main():
     )
     for name, code in (
         ("probe.fs", probe),
-        ("worker.fs", (ROOT / "bridge/worker.fs").read_text(encoding="utf8")),
+        ("worker.fs", bridge_source("worker.fs")),
     ):
         code = code.replace("__FOLDER__", folder.as_posix()).replace("__SESSION__", session)
         (folder / name).write_text(code, encoding="utf8")

@@ -36,11 +36,11 @@ result["generation"] = revision.value;
 if (realtime(0) > req["expires"]) err = "expired";
 else if (op != "hello" && revision.value != req["generation"]) err = "model_changed";
 else if (!toolsRoot) err = "no_active_model";
-result["bridge_version"]=2;
-result["bridge_build"]="0.1.1";
+result["bridge_version"]=3;
+result["bridge_build"]="0.2.0";
 int tableOp=(op=="tables" || op=="read_table" || op=="create_table" || op=="write_table");
-int readOnly = (op=="hello" || op=="status" || op=="list" || op=="stats" || op=="tables" || op=="read_table");
-int control = (tableOp || op=="check_model" || op=="backup" || op=="stop" || op=="reset" || op=="go" || op=="until" || op=="stop_time");
+int readOnly = (op=="get_schedule" || op=="preview_remove" || op=="library" || op=="agv_status" || op=="hello" || op=="status" || op=="list" || op=="stats" || op=="tables" || op=="read_table");
+int control = (op=="job_shop" || op=="agv_grid" || op=="agv_status" || op=="preview_remove" || op=="remove" || op=="library" || tableOp || op=="check_model" || op=="backup" || op=="stop" || op=="reset" || op=="go" || op=="until" || op=="stop_time");
 if (!readOnly && op!="stop" && getrunstate()) err="simulation_running";
 Object obj = NULL;
 Object other = NULL;
@@ -71,8 +71,28 @@ if (err=="" && !control && op!="hello" && op!="status") {
 string kind="";
 if(err=="" && obj && classobject(obj)) kind=classobject(obj).name;
 int standard = (kind=="Source" || kind=="Queue" || kind=="Processor" || kind=="Sink");
-if(err=="" && !readOnly && !control && op!="create" && !standard)err="unsupported_object";
+if(err=="" && !readOnly && !control && op!="create" && !standard){
+    if((op!="move" && op!="rename") || !obj || !classobject(obj))err="unsupported_object";
+    else {
+        string libPath=classobject(obj).getPath();
+        if(!(__MOVE_PATHS__))err="unsupported_object";
+    }
+}
+if(err=="" && (op=="job_shop" || op=="agv_grid")){
+    treenode globals=toolsRoot.find("GlobalTables");
+    if(model().subnodes.length!=2 || !Model.find("FlexsimModelFloor") || (globals && globals.subnodes.length))
+        err="requires_empty_model";
+    else if(Model.time!=0 || Model.warmupTime!=0 || getmodelunit(TIME_MULTIPLE)!=1)
+        err="requires_zero_time_seconds_no_warmup";
+}
+if(err=="" && op=="write_table" && (targetName=="CycleStats" || targetName=="MCP_Route")){
+    for(int i=1;i<=model().subnodes.length;i++){
+        treenode managed=model().subnodes[i];
+        if(managed.dataType==4 && managed.find(">labels/MCP_SourceExit"))err="managed_table";
+    }
+}
 if(err==""){
+    // @operations
     if(op=="check_model")fscheckall(model());
     else if(op=="backup"){
         string fileName="backup_"+string.fromNum(seq,0)+".fsm";
@@ -170,13 +190,20 @@ if(err==""){
     }
     else if(op=="create"){
         string cls=req["kind"];
-        if(cls!="Source" && cls!="Queue" && cls!="Processor" && cls!="Sink") err="unsupported_class";
+        if(!(__CREATE_KEYS__)) err="unsupported_class";
         else {
             Object made=Object.create(cls);
             if(!made || !classobject(made))err="create_failed";
             else{
                 made.name=targetName;
-                made.setLocation(req["x"],req["y"],req["z"]);
+                if(cls=="AGV::StraightPath" || cls=="AGV::CurvedPath"){
+                    made.setProperty("StartLocation",Vec3(req["x"],req["y"],req["z"]));
+                    double rise=(cls=="AGV::CurvedPath" ? 4 : 0);
+                    made.setProperty("EndLocation",Vec3(req["x"]+4,req["y"]+rise,req["z"]));
+                    if(rise)made.setLocation(req["x"],req["y"],req["z"]);
+                    function_s(made,"refreshAllPathLinks");
+                }else if(cls=="AGV::ControlPoint")made.setProperty("Location",Vec3(req["x"],req["y"],req["z"]));
+                else made.setLocation(req["x"],req["y"],req["z"]);
                 result["actual_name"]=made.name;
             }
         }
@@ -212,7 +239,9 @@ if(err==""){
     }
     else if(op=="new_label" || op=="set_label" || op=="del_label"){
         treenode lab=obj.labels[key];
-        if(op=="new_label" && lab)err="duplicate_label";
+        if(key=="MCP_SourceExit" || key=="MCP_SinkEntry" || key=="MCP_GridSupply" || key=="MCP_StopMarker" ||
+           key=="MCP_AtPoint" || key=="MCP_AtSpeed" || key=="MCP_AtTime" || key=="GridDispatch")err="managed_label";
+        else if(op=="new_label" && lab)err="duplicate_label";
         else if(op!="new_label" && !lab)err="label_not_found";
         else if(lab && (switch_flexscript(lab,-1) || lab.subnodes.length || (lab.dataType!=1 && lab.dataType!=2)))err="unsupported_label";
         else if(op=="del_label")lab.destroy();
@@ -253,6 +282,7 @@ if(err=="" && (op=="list" || op=="stats")){
         Map row;
         row["name"]=o.name;
         row["type"]=typeName;
+        if(classNode)row["class_path"]=classNode.getPath();
         row["path"]=o.getPath();
         if(op=="list"){
             row["position"]=[o.location.x,o.location.y,o.location.z];
@@ -331,6 +361,7 @@ result["model"]=model().name;
 result["path"]=currentfile();
 result["running"]=getrunstate();
 result["time"]=Model.time;
+result["pending_events"]=eventqty();
 result["unit"]=getmodelunit(TIME_NAME);
 result["seconds_per_unit"]=getmodelunit(TIME_MULTIPLE);
 result["warmup"]=Model.warmupTime;

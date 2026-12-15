@@ -33,24 +33,34 @@ def codex_exe(explicit: str | None = None) -> Path:
         )
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as packages:
-                names = [winreg.EnumKey(packages, i) for i in range(winreg.QueryInfoKey(packages)[0])]
+                names = [
+                    winreg.EnumKey(packages, i)
+                    for i in range(winreg.QueryInfoKey(packages)[0])
+                ]
                 for name in sorted(names, reverse=True):
                     if name.startswith("OpenAI.Codex_"):
                         with winreg.OpenKey(packages, name) as package:
-                            folder = winreg.QueryValueEx(package, "PackageRootFolder")[0]
+                            folder = winreg.QueryValueEx(package, "PackageRootFolder")[
+                                0
+                            ]
                         cli = Path(folder) / "app" / "resources" / "codex.exe"
                         if cli.is_file():
                             return cli
         except OSError:
             pass
-    raise RuntimeError("找不到 Codex CLI。可使用 install.ps1 -Codex 指定 codex.exe 的完整路徑。")
+    raise RuntimeError(
+        "找不到 Codex CLI。可使用 install.ps1 -Codex 指定 codex.exe 的完整路徑。"
+    )
 
 
 def desktop_dir() -> Path:
     import ctypes
 
     path = ctypes.create_unicode_buffer(260)
-    if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, path) or not path.value:
+    if (
+        ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, path)
+        or not path.value
+    ):
         raise RuntimeError("無法取得 Windows 桌面位置。")
     return Path(path.value)
 
@@ -66,7 +76,10 @@ $Shortcut.Description = 'FlexSim MCP 2027'
 $Shortcut.WindowStyle = 7
 $Shortcut.Save()
 """
-    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    powershell = (
+        Path(os.environ["SystemRoot"])
+        / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    )
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         path = Path(temp) / LINK
         subprocess.run(
@@ -86,7 +99,15 @@ def mcp_block(codex: Path, home: Path, expected: dict) -> bytes:
     # Let the installed CLI serialize Windows paths. Don't let it reformat unrelated servers.
     with tempfile.TemporaryDirectory(dir=home, prefix="flexsim-stage-") as stage:
         subprocess.run(
-            [codex, "mcp", "add", "flexsim", "--", expected["command"], *expected["args"]],
+            [
+                codex,
+                "mcp",
+                "add",
+                "flexsim",
+                "--",
+                expected["command"],
+                *expected["args"],
+            ],
             cwd=stage,
             env={**os.environ, "CODEX_HOME": stage},
             check=True,
@@ -100,7 +121,9 @@ def mcp_block(codex: Path, home: Path, expected: dict) -> bytes:
 
 
 def replace_file(path: Path, data: bytes) -> None:
-    with tempfile.TemporaryDirectory(dir=path.parent, prefix="flexsim-write-") as folder:
+    with tempfile.TemporaryDirectory(
+        dir=path.parent, prefix="flexsim-write-"
+    ) as folder:
         staged = Path(folder) / "new"
         staged.write_bytes(data)
         staged.replace(path)
@@ -154,14 +177,22 @@ def install_skill(src: Path, dest: Path, previous: str | None) -> None:
 
 
 def configure(
-    action: str, *, root: Path, user: Path, home: Path, desktop: Path, cli: str | None = None
+    action: str,
+    *,
+    root: Path,
+    user: Path,
+    home: Path,
+    desktop: Path,
+    cli: str | None = None,
 ):
     file = checked(home / "config.toml")
     manifest = checked(home / "flexsim-mcp.install.json")
     personal = checked(user / ".agents" / "skills" / "flexsim")
     link = checked(desktop / LINK)
     state = (
-        json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {"root": str(root)}
+        json.loads(manifest.read_text(encoding="utf-8"))
+        if manifest.exists()
+        else {"root": str(root)}
     )
     if Path(state["root"]) != root:
         raise RuntimeError("已偵測到其他位置的 FlexSim MCP，保留原安裝。")
@@ -176,11 +207,15 @@ def configure(
     raw = file.read_bytes() if file.exists() else b""
     config = parse(raw)
     servers = config.get("mcp_servers", {})
-    desired = {"command": str(root / ".venv/Scripts/python.exe"), "args": [str(root / "run.py")]}
+    desired = {
+        "command": str(root / ".venv/Scripts/python.exe"),
+        "args": [str(root / "run.py")],
+    }
     if action == "install":
         source = root / "skills/flexsim"
         if not (source / "SKILL.md").is_file() or not all(
-            Path(p).is_file() for p in [desired["command"], *desired["args"], root / "start.bat"]
+            Path(p).is_file()
+            for p in [desired["command"], *desired["args"], root / "start.bat"]
         ):
             raise RuntimeError("專案缺少必要檔案，請先執行 install.bat。")
         current = digest(personal) if personal.exists() else None
@@ -189,12 +224,25 @@ def configure(
             raise RuntimeError(f"保留已有的同名 Skill {personal}")
         if link.exists() and digest(link) != state.get("shortcut"):
             raise RuntimeError(f"保留已有的同名捷徑 {link}")
-        if "flexsim" in servers and servers["flexsim"] != desired:
+        # Codex stores per-tool approvals under the server. They belong to the
+        # user. Compare only the registration and never rewrite those settings.
+        if (
+            "flexsim" in servers
+            and {
+                key: value
+                for key, value in servers["flexsim"].items()
+                if key != "tools"
+            }
+            != desired
+        ):
             raise RuntimeError("保留既有的同名 MCP 伺服器 flexsim。")
         home.mkdir(parents=True, exist_ok=True)
         if "flexsim" not in servers:
             block = b"\n" + mcp_block(codex_exe(cli), home, desired)
-            if parse(raw + block) != {**config, "mcp_servers": {**servers, "flexsim": desired}}:
+            if parse(raw + block) != {
+                **config,
+                "mcp_servers": {**servers, "flexsim": desired},
+            }:
                 raise RuntimeError("合併後的設定異常，保留原設定。")
             update_config(file, raw, raw + block)
             remember("block", block.decode())
@@ -255,8 +303,21 @@ def main() -> int:
     try:
         user = Path.home()
         home = Path(os.environ.get("CODEX_HOME") or user / ".codex").absolute()
-        configure(args.action, root=ROOT, user=user, home=home, desktop=desktop_dir(), cli=args.codex)
-    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
+        configure(
+            args.action,
+            root=ROOT,
+            user=user,
+            home=home,
+            desktop=desktop_dir(),
+            cli=args.codex,
+        )
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        subprocess.SubprocessError,
+    ) as error:
         print(f"設定未完成。{error}", file=sys.stderr)
         return 1
     return 0

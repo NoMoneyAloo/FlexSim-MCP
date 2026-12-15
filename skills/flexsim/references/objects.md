@@ -6,7 +6,7 @@
 
 | 類別 | 一般物流用途 | 優先檢查的屬性 |
 |---|---|---|
-| Source | 生成 FlowItem，從輸出埠送出 | `InterArrivalTime`、`TimeZeroArrival` 及唯讀的 `ArrivalStyle` |
+| Source | 生成 FlowItem，從輸出埠送出 | `InterArrivalTime`、`TimeZeroArrival` 及 `ArrivalStyle`，切換模式見[排程](scenarios.md) |
 | Queue | 暫存等待下游接收的物件 | `MaxContent`、是否啟用批次 |
 | Processor | 設置後加工，完成時可能被下游阻擋 | `ProcessTime`、`SetupTime`、`MaxContent` |
 | Sink | 接收離開系統的物件 | 以 Input 累計作為完工件數 |

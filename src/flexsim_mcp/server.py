@@ -20,6 +20,9 @@ from .tools import (
     labels,
     model,
     objects,
+    removal,
+    scenarios,
+    schedules,
     simulation,
     statistics,
     system,
@@ -89,6 +92,7 @@ def tool(func):
     action = func.__name__.removeprefix("flexsim_")
     reads = action.startswith(("get_", "list_", "find_")) or action in {
         "ping",
+        "preview_removal",
         "validate_model",
         "analyze_bottleneck",
         "wait_until_finished",
@@ -113,6 +117,9 @@ for module in (
     system,
     model,
     objects,
+    removal,
+    scenarios,
+    schedules,
     connections,
     labels,
     simulation,

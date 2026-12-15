@@ -14,3 +14,9 @@ Codex 使用官方 MCP Python SDK 的 stdio 協定。run.py 建立匯入路徑�
 ## 擴充工具
 
 先查本機 Help 與 Autodesk 版本文件，在專用模型驗證。新增 tools 下的模組，實作 register(tool, client)，定義英文工具名稱、docstring 和型別驗證。在 server.py 註冊，更新能力清單、worker.fs 的固定操作分支、單元與真正 stdio 測試。讀寫操作先限定物件與值域，再設計回讀方式。修改 Bridge 協定時遞增版本。不要把任意模型文字作為可執行程式碼。新領域知識放在 skills/flexsim/references，於 SKILL.md 加入選讀條件。
+
+## Bridge 3 的封裝方式
+
+啟動器從安裝目錄讀取 worker.fs，嵌入 library、schedule、job_shop、removal、agv 的固定分支，依 validation.CLASS_PATHS 產生建立及移動的白名單。啟動時只展開隨程式發行的片段。MCP 參數一律以 JSON 資料送至已編譯的 Worker。執行階段不接受腳本或資源庫路徑作為可執行內容。受管事件監聽器保存在對應示例的模型內。開啟舊模型不會安裝這些監聽器。
+
+移除操作額外核對短效票券、模型識別、目標節點參照、名稱、座標、連線及表格清單。同名物件已被替換或預覽後變更時會拒絕。無法檢查任意外部程式或使用者腳本內的文字引用。無交易式復原。

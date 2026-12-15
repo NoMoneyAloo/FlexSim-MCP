@@ -1,6 +1,6 @@
 # FlexSim MCP 本機建模助手
 
-此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。實測 61 個工具。
+此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。0.2.0 共 72 個工具。
 
 [0.1.1 修正首頁 New 無法建檔](docs/NEW_MODEL.md)。請由捷徑開新視窗載入新版，原有工作視窗不會被自動修改。
 
@@ -11,6 +11,13 @@
 3. 核對目標後直接說出建模或模擬需求。多視窗請指定檔案名稱或路徑。先確認模型時間單位，再設定秒數。
 
 既有的原生 FlexSim 視窗若未在啟動時載入 Bridge，只能列出程序。請先保留未存修改，再由捷徑開啟需要操作的檔案。不要把同一模型同時在兩個視窗編輯。MCP 可重連已載入 Bridge 的視窗，不要求每天貼腳本、手動執行 Python 或重新安裝。
+
+## 0.2.0 新功能
+
+透過 `flexsim_get_capabilities` 確認 `bridge_version` 為 3。資源庫有 39 種可建立的類別，支援原生到達排程，以及先預覽再確認的有限移除。新模型可使用兩個有實機驗收的案例，詳見[操作與實測結果](docs/SCENARIOS.md)。
+
+- [A／B／C 產線](examples/MCP_job_shop.fsm) 由 Flow Control 根據產品工序派工，20 件均於時間零投入。平均週期為 274.75 秒。
+- [5 × 4 AGV 路網](examples/MCP_agv_grid.fsm) 有 31 條雙向路徑，單車完成 20 次取貨及卸貨，每站停留 3 秒。
 
 ## 已驗證的產線
 
@@ -26,7 +33,7 @@ Source1 → Queue1 → Processor1 → Processor2 → Processor3 → Sink1。首�
 
 ## 使用邊界
 
-- 本版涵蓋頂層 Source、Queue、Processor、Sink、一般物流連線、數值屬性、純量標籤、統計及小型 Global Tables。未支援任意程式執行、Trigger 修改或自動讀取編譯器歷史訊息。
+- 頂層 39 種類別支援放置。Source、Queue、Processor、Sink 另支援一般物流連線、數值屬性、純量標籤、統計及小型 Global Tables。未支援任意程式執行、Trigger 修改或自動讀取編譯器歷史訊息。
 - 修改會直接影響執行中的模型。一般編輯不自動覆寫模型檔。若需要另存，明確要求另存至新檔，FlexSim 會改變目前存檔位置，後續需重新選取實例。原值紀錄無法替代完整模型備份。
 - 只使用信任的模型和自訂程式碼。Reset 和 Run 可能觸發該模型原本的程式。每次寫入完成後檢查回讀。逾時先查狀態，不要直接重試。
 - `doctor.bat` 檢查執行環境與連線。首次安裝或更新用 `install.bat`。安裝程式保留既有環境及無關設定。當前機器已安裝。

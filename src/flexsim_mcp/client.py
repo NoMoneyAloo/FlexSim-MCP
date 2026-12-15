@@ -12,13 +12,20 @@ from .protocol import BridgeError, exchange, instances
 
 def verify(condition, **details):
     if not condition:
-        raise BridgeError("verification_failed", "回讀不一致，請檢查模型，勿直接重試。", **details)
+        raise BridgeError(
+            "verification_failed", "回讀不一致，請檢查模型，勿直接重試。", **details
+        )
+
+
+V3_READ = {"library", "preview_remove", "get_schedule", "agv_status"}
+V3_WRITE = {"remove", "set_schedule", "arrival_mode", "job_shop", "agv_grid"}
 
 
 class Client:
     def __init__(self):
         self.lock = threading.RLock()
         self.info = None
+        self.version = 0
         self.generation = None
         self.explicit = False
         self.target = None
@@ -26,7 +33,10 @@ class Client:
     def connect(self, instance_id, *, explicit=True):
         self.explicit = False
         self.info = self.generation = self.target = None
-        choices = [x for x in instances() if not instance_id or x["instance_id"] == instance_id]
+        self.version = 0
+        choices = [
+            x for x in instances() if not instance_id or x["instance_id"] == instance_id
+        ]
         if len(choices) != 1:
             raise BridgeError(
                 "select_instance" if choices else "no_bridge",
@@ -35,6 +45,7 @@ class Client:
         state = exchange(choices[0], 0, "hello", {})
         self.info = choices[0]
         self.generation = state["generation"]
+        self.version = state.get("bridge_version", 1)
         self.explicit = explicit
         self.target = None
         return self.info | self.describe(state)
@@ -45,16 +56,31 @@ class Client:
         data.pop("error", None)
         data["model_name"] = Path(data["path"]).name if data["path"] else "Untitled"
         data["model_id"] = f"{data['session']}:{data['generation']}"
-        data["state"] = "running" if data["running"] else ("stopped" if data["time"] else "ready")
+        data["state"] = (
+            "running" if data["running"] else ("stopped" if data["time"] else "ready")
+        )
         return data
 
     def request(self, op, **params):
         with self.lock:
-            mutation = op not in ("status", "list", "stats", "tables", "read_table")
+            mutation = op not in V3_READ and op not in (
+                "status",
+                "list",
+                "stats",
+                "tables",
+                "read_table",
+            )
             if mutation and not self.explicit:
-                raise BridgeError("connect_required", "請先以 instance_id 明確選取要修改的模型。")
+                raise BridgeError(
+                    "connect_required", "請先以 instance_id 明確選取要修改的模型。"
+                )
             if not self.info:
                 self.connect(None, explicit=False)
+            if self.version < 3 and op in V3_READ | V3_WRITE:
+                raise BridgeError(
+                    "needs_new_bridge",
+                    "請以新版 start.bat 開啟新視窗，再指定新執行個體。",
+                )
             try:
                 return self.describe(exchange(self.info, self.generation, op, params))
             except BridgeError as exc:

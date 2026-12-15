@@ -70,8 +70,11 @@ def register(tool, client):
         return flexsim_stop()
 
     @tool
-    async def flexsim_wait_until_finished(timeout: Annotated[float, Field(gt=0, le=3600)] = 45) -> dict:
-        """Poll asynchronously in real seconds. Timeout/cancellation does not stop or restart the model."""
+    async def flexsim_wait_until_finished(
+        timeout: Annotated[float, Field(gt=0, le=3600)] = 45,
+        return_on_empty: bool = False,
+    ) -> dict:
+        """Poll without mutating. For finite batches use return_on_empty. If the event list empties while running, call stop explicitly."""
         start = clock.monotonic()
         model_id = None
         while True:
@@ -80,12 +83,17 @@ def register(tool, client):
                 raise BridgeError("model_changed")
             model_id = r["model_id"]
             elapsed = clock.monotonic() - start
-            if not r["running"]:
+            if not r["running"] or (return_on_empty and r.get("pending_events") == 0):
                 return r | {
+                    "reason": "stopped" if not r["running"] else "empty_event_list",
                     "elapsed_seconds": elapsed,
                     "requested_time": client.target,
-                    "target_reached": r["time"] >= client.target if client.target else None,
+                    "target_reached": r["time"] >= client.target
+                    if client.target
+                    else None,
                 }
             if elapsed >= timeout:
-                raise BridgeError("wait_timeout", "模型仍在執行，未自動停止。", time=r["time"])
+                raise BridgeError(
+                    "wait_timeout", "模型仍在執行，未自動停止。", time=r["time"]
+                )
             await asyncio.sleep(min(0.25, timeout - elapsed))

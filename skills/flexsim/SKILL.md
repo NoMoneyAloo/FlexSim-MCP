@@ -17,6 +17,7 @@ description: 使用本機 FlexSim MCP 讀取及修改當前模型、執行模擬
 
 | 需求 | 只載入需要的文件 |
 |---|---|
+| 列舉資源庫、移除、清空、到達排程、工序派工、Cycle Time、AGV 停靠與取卸貨 | [scenarios.md](references/scenarios.md) |
 | 建立、改名、移動、修改時間、容量或 Label | [objects.md](references/objects.md) |
 | 串聯產線、檢查方向與 Port Rank | [connections.md](references/connections.md) |
 | 啟停、等待、統計、比較產能與瓶頸 | [simulation.md](references/simulation.md) |

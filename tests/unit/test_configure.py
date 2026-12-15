@@ -20,11 +20,23 @@ def layout(tmp_path):
     root = tmp_path / "專案 2027"
     user = tmp_path / "User"
     desktop, home = user / "Desktop", user / ".codex"
-    for directory in (desktop, home, root / ".venv/Scripts", root / "skills/flexsim/references"):
+    for directory in (
+        desktop,
+        home,
+        root / ".venv/Scripts",
+        root / "skills/flexsim/references",
+    ):
         directory.mkdir(parents=True)
-    for file in ("run.py", ".venv/Scripts/python.exe", "start.bat", "skills/flexsim/SKILL.md"):
+    for file in (
+        "run.py",
+        ".venv/Scripts/python.exe",
+        "start.bat",
+        "skills/flexsim/SKILL.md",
+    ):
         (root / file).touch()
-    (home / "config.toml").write_bytes(b'# keep\r\n[mcp_servers.other]\r\ncommand = "existing"')
+    (home / "config.toml").write_bytes(
+        b'# keep\r\n[mcp_servers.other]\r\ncommand = "existing"'
+    )
     return {"root": root, "user": user, "home": home, "desktop": desktop}
 
 
@@ -39,7 +51,9 @@ def shim(monkeypatch):
 
     monkeypatch.setattr(setup, "mcp_block", block)
     monkeypatch.setattr(setup, "codex_exe", lambda arg: "test")
-    monkeypatch.setattr(setup, "new_link", lambda root, path: path.write_bytes(b"owned"))
+    monkeypatch.setattr(
+        setup, "new_link", lambda root, path: path.write_bytes(b"owned")
+    )
 
 
 def test_install_twice_upgrade_remove_preserves_other_changes(layout, shim):
@@ -82,6 +96,22 @@ def test_preserve_conflicts(layout, shim, conflict):
         setup.configure("install", **layout)
     assert config.read_bytes() == before
     assert not (layout["home"] / "flexsim-mcp.install.json").exists()
+
+
+def test_skill_update_preserves_codex_tool_settings(layout, shim):
+    setup.configure("install", **layout)
+    config = layout["home"] / "config.toml"
+    original = (
+        config.read_bytes()
+        + b'\n[mcp_servers.flexsim.tools.flexsim_get_time]\napproval_mode = "prompt"\n'
+    )
+    config.write_bytes(original)
+    (layout["root"] / "skills/flexsim/SKILL.md").write_bytes(b"next release")
+    setup.configure("install", **layout)
+    assert config.read_bytes() == original
+    assert (
+        layout["user"] / ".agents/skills/flexsim/SKILL.md"
+    ).read_bytes() == b"next release"
 
 
 def test_preserve_edited_components(layout, shim):

@@ -1,8 +1,8 @@
 # MCP 工具索引
 
-共 61 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
+共 72 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
 
-可建立的 object_type 為 Source、Queue、Processor、Sink。支援的固定值依物件類別選用 InterArrivalTime、TimeZeroArrival、ProcessTime、SetupTime、MaxContent、UseTransport、SendToPort。ArrivalStyle 僅查詢。輸出埠 0 表示使用可用埠規則，指定正整數前查實際連線。分頁 offset 從 0 起，limit 為 1 至 100。物件埠與表格列欄從 1 起。表格限制與 CSV 格式詳見 [表格規則](../skills/flexsim/references/global-tables.md)。
+Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_type。舊 Bridge 可放置 Source、Queue、Processor、Sink。支援的固定值依物件類別選用 InterArrivalTime、TimeZeroArrival、ProcessTime、SetupTime、MaxContent、UseTransport、SendToPort。ArrivalStyle 由專用工具切換。輸出埠 0 表示使用可用埠規則，指定正整數前查實際連線。分頁 offset 從 0 起，limit 為 1 至 100。物件埠與表格列欄從 1 起。表格限制與 CSV 格式詳見 [表格規則](../skills/flexsim/references/global-tables.md)。
 
 ## 系統與連線
 
@@ -72,7 +72,7 @@
 | `flexsim_run_until(time, speed?)` | 設定絕對目標並立即開始，另用等待工具確認 |
 | `flexsim_stop()` | 停止，保留進度 |
 | `flexsim_pause()` | 暫停，與 Stop 使用相同的引擎操作 |
-| `flexsim_wait_until_finished(timeout?)` | 等待模型停止，真實秒數預設 45，上限 3600。取消不停止模型 |
+| `flexsim_wait_until_finished(timeout?, return_on_empty?)` | 等待模型停止，真實秒數預設 45，上限 3600。return_on_empty 可在事件耗盡時提早返回。取消或返回均不會主動停止模型 |
 
 ## 統計與分析
 
@@ -109,3 +109,21 @@
 | `flexsim_get_script(name, property_name)` | 原樣讀取支援屬性的程式文字，不能執行 |
 | `flexsim_get_errors(limit?)` | 列出本機 MCP 和 Bridge 近期操作錯誤，未讀取 FlexSim 主控台 |
 | `flexsim_check_model_flexscript()` | 將目前模型送交 FlexSim fscheckall，結果由編譯器主控台顯示 |
+
+## Bridge 3 新增工具
+
+| 工具和參數 | 用途與限制 |
+|---|---|
+| `flexsim_list_library(offset?, limit?, group?)` | 從執行個體列出資源庫項目，以完整類別路徑判斷是否可建立 |
+| `flexsim_preview_removal(name?)` | 預覽指定物件。省略 name 代表整個模型的頂層物件，須明確連線 |
+| `flexsim_delete_object(name, confirmation_token, confirm)` | 只刪除指定且已確認的單一預覽目標 |
+| `flexsim_clear_model(confirmation_token, confirm)` | 只適用於全部頂層物件均符合移除條件的情況。保留地板、Tools 與全域表 |
+| `flexsim_get_arrival_schedule(name)` | 讀取 Source 的模式、重複旗標及排程列 |
+| `flexsim_set_arrival_schedule(name, rows)` | 以 time、product、quantity 寫入三欄排程並停用重複 |
+| `flexsim_set_arrival_mode(name, mode)` | 切換 inter_arrival 或 schedule，核對原排程仍在 |
+| `flexsim_create_job_shop(products?)` | 在空白秒制模型建立多工序派工。預設使用 A／B／C 案例 |
+| `flexsim_get_cycle_times()` | 交叉檢查完工批次的實際事件、站點計數和狀態時間 |
+| `flexsim_create_agv_grid()` | 建立 5 × 4 雙向路網、20 個站點、單車與循環取卸貨任務 |
+| `flexsim_get_agv_grid()` | 查詢連通性、各站裝卸與到站時間、速度。完整驗收看 complete |
+
+兩個建立工具都會安裝已封裝的固定事件邏輯，不接受外部腳本。詳細限制、確認和執行方式見[案例與安全操作](../skills/flexsim/references/scenarios.md)。

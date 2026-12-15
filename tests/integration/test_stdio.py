@@ -13,7 +13,7 @@ def test_real_stdio_and_schema():
         async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
             await client.initialize()
             tools = (await client.list_tools()).tools
-            assert len(tools) == 61 and all(
+            assert len(tools) == 72 and all(
                 t.inputSchema and t.outputSchema and t.description for t in tools
             )
             assert not any("execute" in t.name for t in tools)

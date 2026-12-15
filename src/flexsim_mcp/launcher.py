@@ -15,9 +15,33 @@ import psutil
 
 from .config import ROOT, RUNTIME, installation
 from .protocol import BridgeError, exchange, instances, private_folder
+from .validation import CLASS_PATHS
 
 
-def start(model=None):
+def bridge_source(name):
+    """Assemble only packaged code, before any runtime request is received."""
+
+    def source(filename):
+        return (ROOT / "bridge" / filename).read_text(encoding="utf-8")
+
+    code = source(name)
+    if name == "worker.fs":
+        fragments = ("library", "schedule", "job_shop", "removal", "agv")
+        code = code.replace(
+            "    // @operations", "\n".join(source(op + ".fs") for op in fragments)
+        )
+        for marker, field, values in (
+            ("__CREATE_KEYS__", "cls", CLASS_PATHS),
+            ("__MOVE_PATHS__", "libPath", CLASS_PATHS.values()),
+        ):
+            allowed = " ||\n            ".join(
+                f"{field}=={json.dumps(key)}" for key in values
+            )
+            code = code.replace(marker, allowed)
+    return code
+
+
+def start(model=None, *, headless=False):
     info = installation()
     args = [info["exe"]]
     if model:
@@ -29,19 +53,30 @@ def start(model=None):
     folder = RUNTIME / session
     private_folder(folder)
     for name in ("worker.fs", "bootstrap.fs"):
-        src = (ROOT / "bridge" / name).read_text(encoding="utf-8")
-        src = src.replace("__SESSION__", session).replace("__FOLDER__", folder.as_posix())
+        src = bridge_source(name)
+        src = src.replace("__SESSION__", session).replace(
+            "__FOLDER__", folder.as_posix()
+        )
         (folder / name).write_text(src, encoding="utf-8")
-    args.extend(["/maintenance", "runscript", "/scriptpath", str(folder / "bootstrap.fs")])
+    mode = "nogui_disablemsg_runscript" if headless else "runscript"
+    args.extend(["/maintenance", mode, "/scriptpath", str(folder / "bootstrap.fs")])
     p = subprocess.Popen(args, cwd=Path(args[0]).parent, close_fds=True)
-    info.update(instance_id=session, pid=p.pid, created=psutil.Process(p.pid).create_time())
+    info.update(
+        instance_id=session, pid=p.pid, created=psutil.Process(p.pid).create_time()
+    )
     (folder / "instance.json").write_text(json.dumps(info), encoding="utf-8")
     for _ in range(180):
-        if (folder / "ready.txt").exists() or (folder / "error.txt").exists() or p.poll() is not None:
+        if (
+            (folder / "ready.txt").exists()
+            or (folder / "error.txt").exists()
+            or p.poll() is not None
+        ):
             break
         time.sleep(0.25)
     if not (folder / "ready.txt").exists():
-        raise BridgeError("startup_failed", "Bridge 未啟動，請確認授權視窗、ticker 及啟動路徑")
+        raise BridgeError(
+            "startup_failed", "Bridge 未啟動，請確認授權視窗、ticker 及啟動路徑"
+        )
     return info | {"status": exchange(info, 0, "hello", {})}
 
 
@@ -51,7 +86,9 @@ def doctor():
 
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     config = home / "config.toml"
-    settings = tomllib.loads(config.read_text(encoding="utf-8-sig")) if config.exists() else {}
+    settings = (
+        tomllib.loads(config.read_text(encoding="utf-8-sig")) if config.exists() else {}
+    )
     configured = settings.get("mcp_servers", {}).get("flexsim", {})
     skill = Path.home() / ".agents/skills/flexsim/SKILL.md"
     import asyncio
