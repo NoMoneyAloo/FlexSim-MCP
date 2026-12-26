@@ -1,6 +1,14 @@
 # FlexSim MCP 本機建模助手
 
-此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。0.2.0 共 72 個工具。
+此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。v0.3.0 共 80 個工具。
+
+## v0.3.0 讀取既有模型
+
+新增 8 個唯讀工具，涵蓋模型參數、全域 Lists、Groups 和 Process Flow。可跨頁讀取群組成員及指定數字、文字或物件分區的清單內容，也可依流程內編號辨識同名活動與分支。詳見[工具規格](docs/TOOLS.md)及[讀取範例](docs/USAGE.md)。
+
+更新時在原安裝位置執行 `install.bat`，保留工作中的視窗，用新捷徑開啟可信的模型副本，在 Codex 新對話中確認 Bridge 4 已連線。已啟動的舊版 FlexSim 視窗無法自動換成新 Bridge。透過 GitHub ZIP 安裝時，先解壓縮到固定位置。儲存庫不含 .fsm 模型。
+
+可直接對 Codex 說「使用 FlexSim 技能連線到我指定的副本，列出所有模型參數、群組、全域清單和流程。按節點編號整理每條流程的連線，讀完所有分頁，不執行或修改模型。」
 
 [0.1.1 修正首頁 New 無法建檔](docs/NEW_MODEL.md)。請由捷徑開新視窗載入新版，原有工作視窗不會被自動修改。
 
@@ -14,7 +22,7 @@
 
 ## 0.2.0 新功能
 
-透過 `flexsim_get_capabilities` 確認 `bridge_version` 為 3。資源庫有 39 種可建立的類別，支援原生到達排程，以及先預覽再確認的有限移除。新模型可使用兩個有實機驗收的案例，詳見[操作與實測結果](docs/SCENARIOS.md)。
+透過 `flexsim_get_capabilities` 確認 `bridge_version` 至少為 3。資源庫有 39 種可建立的類別，支援原生到達排程，以及先預覽再確認的有限移除。新模型可使用兩個有實機驗收的案例，詳見[操作與實測結果](docs/SCENARIOS.md)。
 
 - [A／B／C 產線](examples/MCP_job_shop.fsm) 由 Flow Control 根據產品工序派工，20 件均於時間零投入。平均週期為 274.75 秒。
 - [5 × 4 AGV 路網](examples/MCP_agv_grid.fsm) 有 31 條雙向路徑，單車完成 20 次取貨及卸貨，每站停留 3 秒。

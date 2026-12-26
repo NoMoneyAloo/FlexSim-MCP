@@ -49,7 +49,7 @@ async def exercise(case, folder, model, instance, reload=False):
         assert (
             Path(bound["path"]) == model
             and not bound["running"]
-            and bound["bridge_version"] == 3
+            and bound["bridge_version"] >= 3
         )
         assert bound["seconds_per_unit"] == 1 and not bound["warmup"]
         info = await call("get_model_info")

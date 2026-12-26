@@ -15,6 +15,12 @@ Codex 使用官方 MCP Python SDK 的 stdio 協定。run.py 建立匯入路徑�
 
 先查本機 Help 與 Autodesk 版本文件，在專用模型驗證。新增 tools 下的模組，實作 register(tool, client)，定義英文工具名稱、docstring 和型別驗證。在 server.py 註冊，更新能力清單、worker.fs 的固定操作分支、單元與真正 stdio 測試。讀寫操作先限定物件與值域，再設計回讀方式。修改 Bridge 協定時遞增版本。不要把任意模型文字作為可執行程式碼。新領域知識放在 skills/flexsim/references，於 SKILL.md 加入選讀條件。
 
+## Bridge 4 的唯讀操作
+
+inspection.fs 提供四種固定查詢，分別從模型 Tools 節點下的 ParameterTables、GlobalLists、Groups、ProcessFlow 讀取。由 Python 的 8 個工具組合列舉及明細要求，Bridge 在回傳前完成分頁。工具輸入只作字面名稱比較或分區鍵，不接受可執行程式或樹路徑。已連線的舊 Bridge 會在送出新操作之前收到 needs_new_bridge 錯誤。一般 3D 物件查詢仍僅涵蓋頂層。
+
+全域 List 透過實際節點讀取，與流程內清單分開。群組使用直接成員。流程邊取自 next 耦合及輸出埠，保留同名節點與跨頁參照。這些邊只表達結構，不能完整推導 Token、子流程或事件的動態行為。模型切換沿用既有 session 與 generation 核對。
+
 ## Bridge 3 的封裝方式
 
 啟動器從安裝目錄讀取 worker.fs，嵌入 library、schedule、job_shop、removal、agv 的固定分支，依 validation.CLASS_PATHS 產生建立及移動的白名單。啟動時只展開隨程式發行的片段。MCP 參數一律以 JSON 資料送至已編譯的 Worker。執行階段不接受腳本或資源庫路徑作為可執行內容。受管事件監聽器保存在對應示例的模型內。開啟舊模型不會安裝這些監聽器。

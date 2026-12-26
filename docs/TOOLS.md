@@ -1,6 +1,6 @@
 # MCP 工具索引
 
-共 72 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
+共 80 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
 
 Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_type。舊 Bridge 可放置 Source、Queue、Processor、Sink。支援的固定值依物件類別選用 InterArrivalTime、TimeZeroArrival、ProcessTime、SetupTime、MaxContent、UseTransport、SendToPort。ArrivalStyle 由專用工具切換。輸出埠 0 表示使用可用埠規則，指定正整數前查實際連線。分頁 offset 從 0 起，limit 為 1 至 100。物件埠與表格列欄從 1 起。表格限制與 CSV 格式詳見 [表格規則](../skills/flexsim/references/global-tables.md)。
 
@@ -15,6 +15,23 @@ Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_ty
 | `flexsim_get_version()` | 查詢 Windows 安裝登錄的執行檔與 Build |
 | `flexsim_get_status()` | 讀取執行旗標、時間單位、暖機與停止時間 |
 | `flexsim_get_capabilities()` | 檢查 Bridge 版本與實際支援邊界 |
+
+## Bridge 4 模型資源讀取
+
+先以 `flexsim_get_capabilities` 確認 model_inspection 為 true。以下工具都不改模型。比對完整名稱，缺少目標會回傳 not_found，同名目標回傳 ambiguous_name。所有分頁結果帶有 total、offset、limit 及 next_offset。最後一頁 next_offset 是 null，offset 從 0 起算，limit 預設 50、最大 100。
+
+| 工具 | 讀取結果 |
+|---|---|
+| `flexsim_list_model_parameters(table?, offset?, limit?)` | parameters 內含表名、參數名稱、表內序號、型別碼、單位及可讀值。省略 table 會列出各表的參數 |
+| `flexsim_get_model_parameter(name, table?)` | parameter 為唯一符合的參數。可讀取已驗證的數值、整數與布林儲存值，布林顯示 0 或 1 |
+| `flexsim_list_groups(offset?, limit?)` | groups 內含名稱和直接成員數 |
+| `flexsim_get_group(name, offset?, limit?)` | members 按群組順序列出成員序號、名稱、類別和路徑，不遞迴展開子群組 |
+| `flexsim_list_lists(offset?, limit?)` | lists 內含全域 List 類別、欄位、跨分區 content、backorders 和可取得的分區數 |
+| `flexsim_get_list(name, partition?, partition_object?, offset?, limit?)` | entries 適用單一分區。partition 可為數字或字串，預設數字 0。要查物件分區，請只填 partition_object，指定唯一頂層物件名。other_partitions_content 為其餘分區筆數 |
+| `flexsim_list_process_flows(offset?, limit?)` | flows 列出流程名稱和直接節點數，含顯示及資源節點 |
+| `flexsim_get_process_flow(name, offset?, limit?)` | nodes 含編號、名稱、類型、List 綁定與 edges。next 為順序連線，port 為帶埠號的分支。target 是流程內的節點編號，無法解析則為 null |
+
+不計算自訂欄位、不執行使用者公式、不呼叫 pull。只在參數 status 為 ok 時使用 value。欄位名稱最多列出 100 個。List 內容僅摘要純量及節點參照。流程內 local 清單只標示來源，不讀每個執行個體的私有資料。跨頁回覆可能來自不同模擬時間，詳見[判讀規則](../skills/flexsim/references/inspection.md)。
 
 ## 模型檢查
 

@@ -68,7 +68,12 @@ def register(tool, client):
         recipes = version is not None and version >= 3
         return {
             "classes": list(CLASS_PATHS if recipes else BASE_KINDS),
-            "server_build": "0.2.0",
+            "server_build": "0.3.0",
+            "model_inspection": version is not None and version >= 4,
+            "inspection_scopes": (
+                ["model_parameters", "global_lists", "groups", "process_flows"]
+                if version is not None and version >= 4 else []
+            ),
             "bridge_build": state.get("bridge_build"),
             "library": recipes,
             "arrival_schedule": recipes,

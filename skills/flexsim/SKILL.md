@@ -1,6 +1,6 @@
 ---
 name: flexsim
-description: 使用本機 FlexSim MCP 讀取及修改當前模型、執行模擬、比較瓶頸與診斷 FlexScript。適用於 FlexSim 的模擬建模、離散事件模擬（Discrete Event Simulation）、生產線（Production Line）、暫存區（Queue）、加工站（Processor）、FlowItem、倉儲模擬、AGV、Process Flow 與 Simulation Statistics。涉及進階模組時先查本機支援範圍。
+description: 使用本機 FlexSim MCP 讀取及修改當前模型、執行模擬、比較瓶頸與診斷 FlexScript。適用於 FlexSim 的模擬建模、離散事件模擬（Discrete Event Simulation）、生產線（Production Line）、暫存區（Queue）、加工站（Processor）、FlowItem、倉儲模擬、AGV、Model Parameters、Lists、Groups、Process Flow 與 Simulation Statistics。涉及進階模組時先查本機支援範圍。
 ---
 
 # FlexSim 本機建模
@@ -17,6 +17,7 @@ description: 使用本機 FlexSim MCP 讀取及修改當前模型、執行模擬
 
 | 需求 | 只載入需要的文件 |
 |---|---|
+| 模型參數、全域清單與分區、群組成員、Process Flow 節點和連線 | [inspection.md](references/inspection.md) |
 | 列舉資源庫、移除、清空、到達排程、工序派工、Cycle Time、AGV 停靠與取卸貨 | [scenarios.md](references/scenarios.md) |
 | 建立、改名、移動、修改時間、容量或 Label | [objects.md](references/objects.md) |
 | 串聯產線、檢查方向與 Port Rank | [connections.md](references/connections.md) |

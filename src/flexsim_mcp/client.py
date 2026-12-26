@@ -17,6 +17,7 @@ def verify(condition, **details):
         )
 
 
+V4_READ = {"inspect_parameters", "inspect_groups", "inspect_lists", "inspect_flows"}
 V3_READ = {"library", "preview_remove", "get_schedule", "agv_status"}
 V3_WRITE = {"remove", "set_schedule", "arrival_mode", "job_shop", "agv_grid"}
 
@@ -63,7 +64,7 @@ class Client:
 
     def request(self, op, **params):
         with self.lock:
-            mutation = op not in V3_READ and op not in (
+            mutation = op not in V4_READ | V3_READ and op not in (
                 "status",
                 "list",
                 "stats",
@@ -76,7 +77,9 @@ class Client:
                 )
             if not self.info:
                 self.connect(None, explicit=False)
-            if self.version < 3 and op in V3_READ | V3_WRITE:
+            if (self.version < 4 and op in V4_READ) or (
+                self.version < 3 and op in V3_READ | V3_WRITE
+            ):
                 raise BridgeError(
                     "needs_new_bridge",
                     "請以新版 start.bat 開啟新視窗，再指定新執行個體。",

@@ -17,6 +17,7 @@ from .protocol import BridgeError
 from .tools import (
     connections,
     diagnostics,
+    inspection,
     labels,
     model,
     objects,
@@ -115,6 +116,7 @@ def tool(func):
 
 for module in (
     system,
+    inspection,
     model,
     objects,
     removal,
