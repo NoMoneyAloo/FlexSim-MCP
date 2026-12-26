@@ -2,6 +2,7 @@
 
 Only a private, fresh copy is opened. By default no simulation controls are sent.
 --exercise-model explicitly allows reset and a short run on that same copy.
+--exercise-edits instead requires a trusted dedicated fixture with all four resources.
 """
 
 import argparse
@@ -142,7 +143,7 @@ class Inspection:
             data["generation"] == self.state["status"]["generation"], "model switched"
         )
         check(Path(data["path"]).resolve(strict=True) == self.copy, "wrong model")
-        check(data["bridge_version"] == 4, "expected Bridge 4")
+        check(data["bridge_version"] == 5, "expected Bridge 5")
 
     async def bind(self, call):
         instance = self.state["instance_id"]
@@ -153,9 +154,11 @@ class Inspection:
             "unexpected binding",
         )
         capabilities = await call("get_capabilities")
-        check(capabilities["server_build"] == "0.3.0", "unexpected MCP version")
+        check(capabilities["server_build"] == "0.3.1", "unexpected MCP version")
         check(
-            capabilities["bridge_version"] == 4 and capabilities["model_inspection"],
+            capabilities["bridge_version"] == 5
+            and capabilities["model_inspection"]
+            and len(capabilities["resource_edits"]) == 13,
             "unexpected capabilities",
         )
         return await self.stopped(call)
@@ -228,7 +231,199 @@ class Inspection:
             flush=True,
         )
 
-    async def codex(self, catalog, expected):
+    async def edits(self, call):
+        """On a disposable fixture only. No save. Require all four resource types."""
+        check(
+            await self.bind(call) == 0, "edits require a stopped fixture at time zero"
+        )
+        used = set()
+
+        async def write(action, **args):
+            check(await self.stopped(call) == 0, "fixture changed")
+            data = await call(action, **args)
+            check(
+                data.get("history")
+                and data.get("model_id")
+                == self.state["instance_id"]
+                + ":"
+                + str(self.state["status"]["generation"]),
+                "write target mismatch",
+            )
+            check(Path(data["history"]).is_file(), "missing history")
+            used.add(action)
+            return data
+
+        params = await pages(call, "list_model_parameters", "parameters")
+        for code in (1, 2, 4):
+            entry = next(
+                p
+                for p in params
+                if p.get("type_code") == code
+                and p.get("status") == "ok"
+                and not p.get("reference")
+                and (code == 4 or p["value"] + 1 <= p["upper_bound"])
+            )
+            key = {"table": entry["table"], "name": entry["name"]}
+            value = entry["value"]
+            changed = 1 - value if code == 4 else value + 1
+            for old, new in ((value, changed), (changed, value)):
+                await write("set_model_parameter", **key, expected_value=old, value=new)
+                actual = await call("get_model_parameter", **key)
+                check(
+                    actual["parameter"] == entry | {"value": new}, "parameter mismatch"
+                )
+
+        original = max(
+            await pages(call, "list_groups", "groups"), key=lambda g: g["count"]
+        )["name"]
+        members = await pages(call, "get_group", "members", name=original)
+        member = members[-1]["name"]
+        await write("remove_group_member", name=original, member=member)
+        check(
+            await pages(call, "get_group", "members", name=original) == members[:-1],
+            "group removal mismatch",
+        )
+        await write("add_group_member", name=original, member=member)
+        check(
+            await pages(call, "get_group", "members", name=original) == members,
+            "group order changed",
+        )
+        added = "Trial_" + uuid4().hex[:10]
+        temp = added + "_renamed"
+        await write("rename_group", name=original, new_name=temp)
+        check(
+            await pages(call, "get_group", "members", name=temp) == members,
+            "group rename lost members",
+        )
+        await write("rename_group", name=temp, new_name=original)
+        check(
+            await pages(call, "list_model_parameters", "parameters") == params,
+            "parameter reference changed",
+        )
+        await write("create_group", name=added)
+        await write("add_group_member", name=added, member=member)
+        await write("remove_group_member", name=added, member=member)
+        check(
+            (await call("get_group", name=added))["total"] == 0, "new Group not empty"
+        )
+
+        lists = await pages(call, "list_lists", "lists")
+        target = next(
+            x["name"]
+            for x in lists
+            if x.get("type") == "General"
+            and not x.get("field_count")
+            and not x["content"]
+            and not x["backorders"]
+        )
+        await write("create_global_list", name=added + "_list")
+        check(
+            (await call("get_list", name=added + "_list"))["total"] == 0,
+            "new list not empty",
+        )
+        for part, push, remove in (
+            ({}, {"value": 42.5}, {"expected_value": 42.5}),
+            ({"partition": "測試"}, {"value": "訂單"}, {"expected_value": "訂單"}),
+            (
+                {"partition_object": members[0]["name"]},
+                {"object_name": member},
+                {"expected_object": member},
+            ),
+        ):
+            await write(
+                "push_list_entry", name=target, expected_total=0, **part, **push
+            )
+            check(
+                (await call("get_list", name=target, **part))["total"] == 1,
+                "push failed",
+            )
+            await write(
+                "remove_list_entry",
+                name=target,
+                expected_total=1,
+                rank=1,
+                **part,
+                **remove,
+            )
+            check(
+                (await call("get_list", name=target, **part))["list"]["content"] == 0,
+                "removal failed",
+            )
+
+        flows = await pages(call, "list_process_flows", "flows")
+        for flow in flows:
+            name = flow["name"]
+            nodes = await pages(call, "get_process_flow", "nodes", name=name)
+            delay = next(
+                (
+                    n
+                    for n in nodes
+                    if n.get("delay_kind") == "constant"
+                    and sum(t["name"] == n["name"] for t in nodes) == 1
+                ),
+                None,
+            )
+            choice = next(
+                (
+                    n
+                    for n in nodes
+                    if n["type"] == "Decide"
+                    and len(n["edges"]) == 2
+                    and all(e["kind"] == "port" and e["target"] for e in n["edges"])
+                ),
+                None,
+            )
+            if not (delay and choice):
+                continue
+            binding = next(n for n in nodes if n.get("list_scope") == "global")
+            referenced = binding["list_name"]
+            await write("rename_global_list", name=referenced, new_name=temp)
+            current = await pages(call, "get_process_flow", "nodes", name=name)
+            check(
+                current[binding["id"] - 1]["list_name"] == temp,
+                "lost native List reference",
+            )
+            await write("rename_global_list", name=temp, new_name=referenced)
+            delay_id = {"name": name, "node_id": delay["id"]}
+            old_name = delay["name"]
+            duration = delay["delay"]
+            for old, new in ((duration, duration + 1), (duration + 1, duration)):
+                await write(
+                    "set_process_flow_delay",
+                    **delay_id,
+                    expected_name=old_name,
+                    expected_delay=old,
+                    delay=new,
+                )
+            for old, new in ((old_name, added), (added, old_name)):
+                await write(
+                    "rename_process_flow_node",
+                    **delay_id,
+                    expected_name=old,
+                    new_name=new,
+                )
+            a, b = (e["target"] for e in choice["edges"])
+            for first, second in ((a, b), (b, a)):
+                await write(
+                    "swap_process_flow_outputs",
+                    name=name,
+                    node_id=choice["id"],
+                    expected_name=choice["name"],
+                    first_target=first,
+                    second_target=second,
+                )
+            await write("rename_process_flow", name=name, new_name=added)
+            await write("rename_process_flow", name=added, new_name=name)
+            check(
+                await pages(call, "get_process_flow", "nodes", name=name) == nodes,
+                "flow changed",
+            )
+            break
+        check(len(used) == 13, "incomplete edit coverage")
+        check(await self.stopped(call) == 0, "unexpected simulation")
+        return sorted(used)
+
+    async def codex(self, catalog, expected, exercise_edits=False):
         proc = await asyncio.create_subprocess_exec(
             codex_exe(),
             "app-server",
@@ -244,7 +439,7 @@ class Inspection:
             await app.request(
                 "initialize",
                 {
-                    "clientInfo": {"name": "flexsim_inspection", "version": "0.3.0"},
+                    "clientInfo": {"name": "flexsim_inspection", "version": "0.3.1"},
                     "capabilities": {
                         "experimentalApi": True,
                         "explicitGatewayOauth": True,
@@ -269,6 +464,8 @@ class Inspection:
                 await self.inspect(call) == expected,
                 "Codex snapshot differs from stdio",
             )
+            if exercise_edits:
+                return await self.edits(call)
         finally:
             proc.stdin.close()
             try:
@@ -320,7 +517,14 @@ class Inspection:
             await call("get_model_parameter", missing=True, name=absent, table=table)
             check(await self.stopped(call) == totals["time"], "unexpected state change")
             report = {"tools": len(tools), "stdio": totals, "codex": args.check_codex}
-            if args.check_codex:
+            if args.exercise_edits:
+                check(digest(self.copy) == original_hash, "copy changed before editing")
+                report["edits"] = (
+                    await self.codex(set(tools), totals, True)
+                    if args.check_codex
+                    else await self.edits(call)
+                )
+            elif args.check_codex:
                 await self.codex(set(tools), totals)
             if args.exercise_model:
                 check(
@@ -385,7 +589,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path, help="Trusted input .fsm to copy")
     parser.add_argument("--check-codex", action="store_true")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--exercise-edits",
+        action="store_true",
+        help="Test edits on a dedicated disposable fixture copy",
+    )
+    mode.add_argument(
         "--exercise-model",
         action="store_true",
         help="Run the copy to t=5, requiring nonempty global lists",

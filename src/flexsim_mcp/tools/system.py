@@ -1,5 +1,6 @@
 import psutil
 
+from ..client import V5_WRITE
 from ..config import installation
 from ..protocol import BridgeError, exchange, instances
 from ..validation import BASE_KINDS, CLASS_PATHS
@@ -68,11 +69,24 @@ def register(tool, client):
         recipes = version is not None and version >= 3
         return {
             "classes": list(CLASS_PATHS if recipes else BASE_KINDS),
-            "server_build": "0.3.0",
+            "server_build": "0.3.1",
+            "resource_edits": sorted(V5_WRITE)
+            if version is not None and version >= 5
+            else [],
+            "resource_edit_limits": {
+                "requires_stopped": True,
+                "time_zero_except_list_entries": True,
+                "list_entries": "global General, no fields or pending backorders",
+                "parameters": "stored numbers, integers and booleans only",
+                "process_flow": "rename, constant Delay and two-output Decide order",
+            }
+            if version is not None and version >= 5
+            else {},
             "model_inspection": version is not None and version >= 4,
             "inspection_scopes": (
                 ["model_parameters", "global_lists", "groups", "process_flows"]
-                if version is not None and version >= 4 else []
+                if version is not None and version >= 4
+                else []
             ),
             "bridge_build": state.get("bridge_build"),
             "library": recipes,

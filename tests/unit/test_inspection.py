@@ -108,14 +108,31 @@ def test_no_dynamic_path_or_query():
         ".subnodes.assert(",
         "createinstance(",
         "execute",
-        ".value =",
         ".find(targetName",
         ".find(key",
     ):
         assert token not in src
+    assert src.count(".value =") == 1
+    write = src.split('if(op=="set_model_parameter" && err==""){', 1)[1]
+    assert "Model.parameters[key].value = desired;" in write
     assert src in bridge_source("worker.fs")
     for op in adapter.V4_READ:
         assert f'op=="{op}"' in src
+
+
+@pytest.mark.parametrize("op", sorted(adapter.V5_WRITE))
+def test_edit_requires_explicit_binding_and_bridge_five(op, monkeypatch):
+    client = adapter.Client()
+    client.version = 4
+    client.info = {"instance_id": "fixture"}
+    monkeypatch.setattr(adapter, "exchange", lambda *_: pytest.fail("unsafe write"))
+    with pytest.raises(BridgeError) as unbound:
+        client.request(op)
+    assert unbound.value.code == "connect_required"
+    client.explicit = True
+    with pytest.raises(BridgeError) as legacy:
+        client.request(op)
+    assert legacy.value.code == "needs_new_bridge"
 
 
 @pytest.mark.parametrize("op", sorted(adapter.V4_READ))

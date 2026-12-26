@@ -1,6 +1,6 @@
 # MCP 工具索引
 
-共 80 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
+共 93 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
 
 Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_type。舊 Bridge 可放置 Source、Queue、Processor、Sink。支援的固定值依物件類別選用 InterArrivalTime、TimeZeroArrival、ProcessTime、SetupTime、MaxContent、UseTransport、SendToPort。ArrivalStyle 由專用工具切換。輸出埠 0 表示使用可用埠規則，指定正整數前查實際連線。分頁 offset 從 0 起，limit 為 1 至 100。物件埠與表格列欄從 1 起。表格限制與 CSV 格式詳見 [表格規則](../skills/flexsim/references/global-tables.md)。
 
@@ -16,6 +16,28 @@ Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_ty
 | `flexsim_get_status()` | 讀取執行旗標、時間單位、暖機與停止時間 |
 | `flexsim_get_capabilities()` | 檢查 Bridge 版本與實際支援邊界 |
 
+## Bridge 5 模型資源編輯
+
+請先明確連線，讀取目標及舊值，確認 `flexsim_get_capabilities` 的 `resource_edits` 包含目標操作。此處 13 個工具均需模型停止。除新增或移除清單項目外，還需要模型時間為 0。工具不主動 Reset、Run 或存檔。修改會記錄原值並另行回讀。遇到錯誤先核對模型，不要直接重送。
+
+| 工具 | 用途與限制 |
+|---|---|
+| `flexsim_set_model_parameter(table, name, value, expected_value)` | 修改名稱唯一的儲存式數值、整數或布林參數。須符合原值、型別與界限。涉及群組時另查實際成員數 |
+| `flexsim_create_group(name)` | 建立空白群組 |
+| `flexsim_rename_group(name, new_name)` | 改名並核對成員數 |
+| `flexsim_add_group_member(name, member)` | 加入名稱唯一的既有頂層物件，拒絕重複成員 |
+| `flexsim_remove_group_member(name, member)` | 移除一個直接成員關係，保留物件 |
+| `flexsim_create_global_list(name)` | 建立沒有欄位的全域 General List |
+| `flexsim_rename_global_list(name, new_name)` | 重新命名全域清單並核對摘要 |
+| `flexsim_push_list_entry(name, expected_total, value?, object_name?, partition?, partition_object?)` | 在分區末端加入一個數值、字串或頂層物件。值與物件名擇一 |
+| `flexsim_remove_list_entry(name, expected_total, rank, expected_value?, expected_object?, partition?, partition_object?)` | 以分區內序號及預期原值或頂層物件名移除一筆 |
+| `flexsim_rename_process_flow(name, new_name)` | 重新命名流程 |
+| `flexsim_rename_process_flow_node(name, node_id, expected_name, new_name)` | 以流程名稱、節點編號和原名定位，不改顯示區塊 |
+| `flexsim_set_process_flow_delay(name, node_id, expected_name, expected_delay, delay)` | 僅修改 delay_kind 為 constant 的 Delay，數值使用模型時間單位 |
+| `flexsim_swap_process_flow_outputs(name, node_id, expected_name, first_target, second_target)` | 只交換具有兩個輸出的 Decide，按原埠順序傳入兩個不同的目標編號 |
+
+清單項目增刪限於沒有自訂欄位或等待請求的全域 General List。使用指定分區的 total 作為 expected_total，rank 自 1 起算，分區參數與讀取工具相同。原生操作可能影響事件與統計。改名不會改寫腳本中的文字引用。詳見[編輯指引](../skills/flexsim/references/resource-edits.md)。
+
 ## Bridge 4 模型資源讀取
 
 先以 `flexsim_get_capabilities` 確認 model_inspection 為 true。以下工具都不改模型。比對完整名稱，缺少目標會回傳 not_found，同名目標回傳 ambiguous_name。所有分頁結果帶有 total、offset、limit 及 next_offset。最後一頁 next_offset 是 null，offset 從 0 起算，limit 預設 50、最大 100。
@@ -29,7 +51,7 @@ Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_ty
 | `flexsim_list_lists(offset?, limit?)` | lists 內含全域 List 類別、欄位、跨分區 content、backorders 和可取得的分區數 |
 | `flexsim_get_list(name, partition?, partition_object?, offset?, limit?)` | entries 適用單一分區。partition 可為數字或字串，預設數字 0。要查物件分區，請只填 partition_object，指定唯一頂層物件名。other_partitions_content 為其餘分區筆數 |
 | `flexsim_list_process_flows(offset?, limit?)` | flows 列出流程名稱和直接節點數，含顯示及資源節點 |
-| `flexsim_get_process_flow(name, offset?, limit?)` | nodes 含編號、名稱、類型、List 綁定與 edges。next 為順序連線，port 為帶埠號的分支。target 是流程內的節點編號，無法解析則為 null |
+| `flexsim_get_process_flow(name, offset?, limit?)` | nodes 含編號、名稱、類型、List 綁定與 edges。next 為順序連線，port 為帶埠號的分支。target 是流程內的節點編號，無法解析則為 null。Bridge 5 另回傳 Delay 的 delay_kind 及可讀的固定值 delay |
 
 不計算自訂欄位、不執行使用者公式、不呼叫 pull。只在參數 status 為 ok 時使用 value。欄位名稱最多列出 100 個。List 內容僅摘要純量及節點參照。流程內 local 清單只標示來源，不讀每個執行個體的私有資料。跨頁回覆可能來自不同模擬時間，詳見[判讀規則](../skills/flexsim/references/inspection.md)。
 

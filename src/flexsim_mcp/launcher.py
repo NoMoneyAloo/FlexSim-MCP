@@ -26,7 +26,18 @@ def bridge_source(name):
 
     code = source(name)
     if name == "worker.fs":
-        fragments = ("inspection", "library", "schedule", "job_shop", "removal", "agv")
+        fragments = (
+            "resource_names",
+            "flow_edit",
+            "group_edit",
+            "list_edit",
+            "inspection",
+            "library",
+            "schedule",
+            "job_shop",
+            "removal",
+            "agv",
+        )
         code = code.replace(
             "    // @operations", "\n".join(source(op + ".fs") for op in fragments)
         )

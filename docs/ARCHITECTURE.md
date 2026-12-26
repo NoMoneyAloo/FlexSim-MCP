@@ -15,6 +15,15 @@ Codex 使用官方 MCP Python SDK 的 stdio 協定。run.py 建立匯入路徑�
 
 先查本機 Help 與 Autodesk 版本文件，在專用模型驗證。新增 tools 下的模組，實作 register(tool, client)，定義英文工具名稱、docstring 和型別驗證。在 server.py 註冊，更新能力清單、worker.fs 的固定操作分支、單元與真正 stdio 測試。讀寫操作先限定物件與值域，再設計回讀方式。修改 Bridge 協定時遞增版本。不要把任意模型文字作為可執行程式碼。新領域知識放在 skills/flexsim/references，於 SKILL.md 加入選讀條件。
 
+## Bridge 5 的資源修改
+
+Client 只允許已明確綁定的 Bridge 5 發出資源編輯。worker.fs 以 editResource 分流，所有寫入都受執行狀態檢查。操作前記錄原值，Bridge 再核對呼叫端讀到的狀態。每次修改後用另一個查詢核對。出錯時先查 history 和目前狀態，沒有自動重送或跨操作交易。
+
+- inspection.fs 的參數寫入分支共用參數表讀取邏輯，以模型內唯一的參數名設定儲存值。保留動態公式和代理值。
+- resource_names.fs 和 group_edit.fs 只處理指定種類的全域資源和直接成員。清單和群組改名不會改寫腳本裡的文字。
+- list_edit.fs 只操作無欄位、沒有等待請求的全域 General List，逐筆檢查分區數量、時間和內容。增減項目可能改變原生事件或統計。
+- flow_edit.fs 驗證節點序號、名稱、類型與相關原值。分支修改限於交換同一個 Decide 的兩個既有輸出埠。固定延遲以數值更新，公式保留原樣。
+
 ## Bridge 4 的唯讀操作
 
 inspection.fs 提供四種固定查詢，分別從模型 Tools 節點下的 ParameterTables、GlobalLists、Groups、ProcessFlow 讀取。由 Python 的 8 個工具組合列舉及明細要求，Bridge 在回傳前完成分頁。工具輸入只作字面名稱比較或分區鍵，不接受可執行程式或樹路徑。已連線的舊 Bridge 會在送出新操作之前收到 needs_new_bridge 錯誤。一般 3D 物件查詢仍僅涵蓋頂層。

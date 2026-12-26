@@ -4,13 +4,22 @@
         int pageSize=req["limit"];
         int countAll=0;
         int foundNames=0;
+        int editParameter=(op=="set_model_parameter");
+        int parameterMatches=0;
+        treenode numericParameter=NULL;
+        int numericType=0;
         Array pageRows=[];
         treenode catalog=NULL;
-        if(op=="inspect_parameters")catalog=toolsRoot.find("ParameterTables");
+        if(op=="inspect_parameters" || editParameter)catalog=toolsRoot.find("ParameterTables");
         if(op=="inspect_groups")catalog=toolsRoot.find("Groups");
         if(op=="inspect_lists")catalog=toolsRoot.find("GlobalLists");
         if(op=="inspect_flows")catalog=toolsRoot.find("ProcessFlow");
         if(pageStart<0 || pageSize<1 || pageSize>100)err="invalid_page";
+        if(editParameter){
+            if(getrunstate())err="simulation_running";
+            else if(Model.time!=0)err="reset_required";
+            else if(targetName=="" || key=="" || pageStart!=0 || pageSize!=1)err="invalid_input";
+        }
         if(catalog && err=="" && targetName!=""){
             for(int j=1;j<=catalog.subnodes.length;j++){
                 if(catalog.subnodes[j].name==targetName)foundNames++;
@@ -24,10 +33,11 @@
         if(catalog && err==""){
             for(int ci=1;ci<=catalog.subnodes.length;ci++){
                 treenode resourceNode=catalog.subnodes[ci];
-                if(targetName!="" && resourceNode.name!=targetName)continue;
+                // The native setter addresses models by parameter name across all tables.
+                if(!editParameter && targetName!="" && resourceNode.name!=targetName)continue;
                 if(resourceNode.dataType!=4 || !classobject(resourceNode)){err="unsupported_resource";break;}
                 string resourceClass=classobject(resourceNode).name;
-                if(op=="inspect_parameters"){
+                if(op=="inspect_parameters" || editParameter){
                     if(resourceClass!="ParameterTable"){err="unsupported_resource";break;}
                     treenode parametersNode=resourceNode.find(">variables/parameters");
                     if(!parametersNode)continue;
@@ -48,6 +58,10 @@
                         }
                         if(!paramName || !xval || paramName.dataType!=2){err="unsupported_parameter";break;}
                         if(key!="" && paramName.value!=key)continue;
+                        if(editParameter){
+                            parameterMatches++;
+                            if(resourceNode.name!=targetName)continue;
+                        }
                         countAll++;
                         if(countAll<=pageStart || pageRows.length>=pageSize)continue;
                         Map attr;
@@ -79,6 +93,10 @@
                                     attr["reference"]=referenced.getPath();
                                 }
                                 Variant stored=xval.value;
+                                if(editParameter && stored.type==VAR_TYPE_NUMBER){
+                                    numericParameter=xval;
+                                    numericType=typeCode;
+                                }
                                 if(stored.type==VAR_TYPE_NUMBER || stored.type==VAR_TYPE_STRING){
                                     attr["status"]="ok";
                                     attr["value"]=stored;
@@ -193,6 +211,14 @@
                             if(act.dataType==4 && classobject(act)){
                                 string activityType=classobject(act).name;
                                 rec["type"]=activityType;
+                                if(activityType=="Delay"){
+                                    treenode durationNode=act.find(">variables/delayTimeNode");
+                                    rec["delay_kind"]="unsupported";
+                                    if(durationNode && durationNode.dataType==1 && !durationNode.subnodes.length){
+                                        rec["delay_kind"]="constant";
+                                        rec["delay"]=durationNode.value;
+                                    }else if(durationNode && durationNode.dataType==2)rec["delay_kind"]="expression";
+                                }
                                 treenode nextPtr=act.find(">variables/next");
                                 if(nextPtr && nextPtr.dataType==3 && nextPtr.value){
                                     treenode dest=nextPtr.value;
@@ -240,11 +266,36 @@
                 if(targetName=="")pageRows.push(summaryRow);
             }
         }
-        if(err=="" && op=="inspect_parameters" && key!=""){
+        if(err=="" && (op=="inspect_parameters" || editParameter) && key!=""){
             if(!countAll)err="not_found";
             if(countAll>1)err="ambiguous_name";
         }
-        result["total"]=countAll;
-        result["items"]=pageRows;
+        if(op=="set_model_parameter" && err==""){
+            if(parameterMatches!=1)err="ambiguous_name";
+            else if(!numericParameter)err="unsupported_parameter";
+            else{
+                Variant desired=req["value"];
+                Variant prior=req["expected_value"];
+                if(desired.type!=VAR_TYPE_NUMBER || prior.type!=VAR_TYPE_NUMBER)err="invalid_input";
+                else if(numericParameter.value!=prior || req["type_code"]!=numericType)err="parameter_changed";
+                else if(numericType==4){
+                    if(desired!=0 && desired!=1)err="invalid_input";
+                }else{
+                    treenode lowerLimit=numericParameter.find("lowerBound");
+                    treenode upperLimit=numericParameter.find("upperBound");
+                    if(!lowerLimit || lowerLimit.dataType!=1 || !upperLimit || upperLimit.dataType!=1)
+                        err="unsupported_parameter";
+                    else if(desired<lowerLimit.value || desired>upperLimit.value
+                        || (numericType==2 && floor(desired)!=desired))err="invalid_input";
+                }
+                if(err=="" && desired!=prior){
+                    Model.parameters[key].value = desired;
+                }
+            }
+        }
+        if(!editParameter){
+            result["total"]=countAll;
+            result["items"]=pageRows;
+        }
     }
     else

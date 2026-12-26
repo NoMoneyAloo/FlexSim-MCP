@@ -17,11 +17,16 @@ from .protocol import BridgeError
 from .tools import (
     connections,
     diagnostics,
+    flow_edit,
+    group_edit,
     inspection,
     labels,
+    list_edit,
     model,
     objects,
+    parameter_edit,
     removal,
+    resource_names,
     scenarios,
     schedules,
     simulation,
@@ -67,12 +72,17 @@ def tool(func):
                 data = await asyncio.to_thread(sync, args, kwargs)
             result = {"ok": True, "data": data, "error": None}
         except BridgeError as exc:
-            result = {"ok": False, "error": {"code": exc.code, "message": str(exc), **exc.details}}
+            result = {
+                "ok": False,
+                "error": {"code": exc.code, "message": str(exc), **exc.details},
+            }
         except Exception as exc:  # noqa: BLE001 - isolate tool failures at the stdio boundary
             result = {
                 "ok": False,
                 "error": {
-                    "code": "invalid_input" if isinstance(exc, ValueError) else "tool_error",
+                    "code": "invalid_input"
+                    if isinstance(exc, ValueError)
+                    else "tool_error",
                     "message": str(exc),
                 },
             }
@@ -89,7 +99,9 @@ def tool(func):
         )
         return {"operation_id": uid, **result}
 
-    invoke.__signature__ = inspect.signature(func).replace(return_annotation=dict[str, object])
+    invoke.__signature__ = inspect.signature(func).replace(
+        return_annotation=dict[str, object]
+    )
     action = func.__name__.removeprefix("flexsim_")
     reads = action.startswith(("get_", "list_", "find_")) or action in {
         "ping",
@@ -108,7 +120,17 @@ def tool(func):
         readOnlyHint=reads,
         destructiveHint=not (reads or additive),
         idempotentHint=reads,
-        openWorldHint=action in {"run", "run_until", "reset", "stop", "pause"},
+        openWorldHint=action
+        in {
+            "push_list_entry",
+            "remove_list_entry",
+            "set_model_parameter",
+            "run",
+            "run_until",
+            "reset",
+            "stop",
+            "pause",
+        },
     )
     mcp.add_tool(invoke, annotations=hints, structured_output=True)
     return func
@@ -117,6 +139,11 @@ def tool(func):
 for module in (
     system,
     inspection,
+    resource_names,
+    parameter_edit,
+    group_edit,
+    list_edit,
+    flow_edit,
     model,
     objects,
     removal,

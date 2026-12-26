@@ -2,9 +2,9 @@
 
 本機部署於 `D:\Projects\FlexSim-MCP`。Autodesk FlexSim 位於 `D:\AutoDesk\FlexSim 2027\program\flexsim.exe`。基礎 Python 是 D:\anaconda\python.exe 3.14.10，獨立環境為專案 .venv。未修改 IE 或基礎環境。未變更 FlexSim 安裝目錄。實測 Codex CLI 0.177.4、mcp 1.30.0、Pydantic 2.14.4。完整依賴見 requirements.lock。
 
-## 更新到 0.3.0
+## 更新到 0.3.1
 
-保留未儲存的工作。請在原安裝目錄更新程式、bridge、scripts 與 skills 等版本檔案，再執行 install.bat。勿以 ZIP 取代本機 .venv、.git 或私人檔案。重新開啟 Codex 對話並從捷徑另開 FlexSim，舊視窗保留原 Bridge。doctor.bat 應列出 80 個工具，連接後請確認 bridge_version 為 4、model_inspection 為 true。
+保留未儲存的工作。請在原安裝目錄更新程式、bridge、scripts 與 skills 等版本檔案，再執行 install.bat。勿以 ZIP 取代本機 .venv、.git 或私人檔案。重新開啟 Codex 對話並從捷徑另開 FlexSim，舊視窗保留原 Bridge。doctor.bat 應列出 93 個工具。連接後以 flexsim_get_capabilities 確認 bridge_version 為 5、model_inspection 為 true，以及 resource_edits 列出 13 個編輯操作。若仍是 Bridge 4，舊視窗可讀取四類資源，編輯需要從新版捷徑另開視窗。
 
 ## 安裝或更新
 

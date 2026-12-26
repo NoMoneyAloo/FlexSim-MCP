@@ -17,6 +17,21 @@ def verify(condition, **details):
         )
 
 
+V5_WRITE = {
+    "create_global_list",
+    "rename_global_list",
+    "rename_group",
+    "set_model_parameter",
+    "create_group",
+    "add_group_member",
+    "remove_group_member",
+    "push_list_entry",
+    "remove_list_entry",
+    "rename_process_flow",
+    "rename_process_flow_node",
+    "set_process_flow_delay",
+    "swap_process_flow_outputs",
+}
 V4_READ = {"inspect_parameters", "inspect_groups", "inspect_lists", "inspect_flows"}
 V3_READ = {"library", "preview_remove", "get_schedule", "agv_status"}
 V3_WRITE = {"remove", "set_schedule", "arrival_mode", "job_shop", "agv_grid"}
@@ -77,8 +92,10 @@ class Client:
                 )
             if not self.info:
                 self.connect(None, explicit=False)
-            if (self.version < 4 and op in V4_READ) or (
-                self.version < 3 and op in V3_READ | V3_WRITE
+            if (
+                (self.version < 5 and op in V5_WRITE)
+                or (self.version < 4 and op in V4_READ)
+                or (self.version < 3 and op in V3_READ | V3_WRITE)
             ):
                 raise BridgeError(
                     "needs_new_bridge",

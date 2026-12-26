@@ -1,12 +1,20 @@
 # FlexSim MCP 本機建模助手
 
-此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。v0.3.0 共 80 個工具。
+此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。v0.3.1 共 93 個工具。
+
+## v0.3.1 修改模型資源
+
+新增 13 個編輯工具。可改模型參數、建立與改名群組及全域清單、調整群組成員、增減清單項目、修改流程與節點名稱、設定固定 Delay，以及交換 Decide 的兩個輸出。詳見[編輯範圍](docs/TOOLS.md)和[使用範例](docs/USAGE.md)。
+
+從新版捷徑開啟可信副本，再開 Codex 新對話。明確選取視窗並確認 `bridge_version` 為 5、`resource_edits` 包含所需操作。編輯要求模型停止，除清單項目外還需模型時間為 0。工具先記錄原值，再修改並另行回讀。它們不會自動重設或存檔。
+
+可對 Codex 說「只操作指定副本。先核對參數表中的每小時訂單量，如果是 100 就改成 120，否則保留原值。回讀核對，不要重設、執行或存檔。」
 
 ## v0.3.0 讀取既有模型
 
 新增 8 個唯讀工具，涵蓋模型參數、全域 Lists、Groups 和 Process Flow。可跨頁讀取群組成員及指定數字、文字或物件分區的清單內容，也可依流程內編號辨識同名活動與分支。詳見[工具規格](docs/TOOLS.md)及[讀取範例](docs/USAGE.md)。
 
-更新時在原安裝位置執行 `install.bat`，保留工作中的視窗，用新捷徑開啟可信的模型副本，在 Codex 新對話中確認 Bridge 4 已連線。已啟動的舊版 FlexSim 視窗無法自動換成新 Bridge。透過 GitHub ZIP 安裝時，先解壓縮到固定位置。儲存庫不含 .fsm 模型。
+更新時在原安裝位置執行 `install.bat`，保留工作中的視窗，用新捷徑開啟可信的模型副本，在 Codex 新對話中確認已連線到支援所需操作的 Bridge 版本。已啟動的舊版 FlexSim 視窗無法自動換成新 Bridge。透過 GitHub ZIP 安裝時，先解壓縮到固定位置。儲存庫不含 .fsm 模型。
 
 可直接對 Codex 說「使用 FlexSim 技能連線到我指定的副本，列出所有模型參數、群組、全域清單和流程。按節點編號整理每條流程的連線，讀完所有分頁，不執行或修改模型。」
 
@@ -52,4 +60,4 @@ Source1 → Queue1 → Processor1 → Processor2 → Processor3 → Sink1。首�
 
 ## 本機版本紀錄
 
-在已建立 Git 儲存庫的專案目錄執行 `git log --oneline --decorate -10` 查看最近十次更新，或用 `git diff --stat v0.1.1 v0.2.0` 比較兩版。最初三個版本從原始發行包補建，提交日期是匯入日期。模型檔保留在發行 ZIP，雜湊可由 [範例驗收資料](examples/results.json) 核對。ZIP 不含 Git 歷史。
+在已建立 Git 儲存庫的專案目錄執行 `git log --oneline --decorate -10` 查看最近十次更新，或用 `git diff --stat v0.1.1 v0.2.0` 比較兩版。最初三個版本從原始發行包補建，提交日期是匯入日期。GitHub 原始碼 ZIP 不含模型。早期驗收模型雜湊可由 [範例驗收資料](examples/results.json) 核對。ZIP 不含 Git 歷史。
