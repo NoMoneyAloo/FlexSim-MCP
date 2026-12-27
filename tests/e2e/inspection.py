@@ -143,7 +143,7 @@ class Inspection:
             data["generation"] == self.state["status"]["generation"], "model switched"
         )
         check(Path(data["path"]).resolve(strict=True) == self.copy, "wrong model")
-        check(data["bridge_version"] == 5, "expected Bridge 5")
+        check(data["bridge_version"] == 11, "expected Bridge 11")
 
     async def bind(self, call):
         instance = self.state["instance_id"]
@@ -154,11 +154,11 @@ class Inspection:
             "unexpected binding",
         )
         capabilities = await call("get_capabilities")
-        check(capabilities["server_build"] == "0.3.1", "unexpected MCP version")
+        check(capabilities["server_build"] == "0.4.0", "unexpected MCP version")
         check(
-            capabilities["bridge_version"] == 5
+            capabilities["bridge_version"] == 11
             and capabilities["model_inspection"]
-            and len(capabilities["resource_edits"]) == 13,
+            and len(capabilities["resource_edits"]) == 20,
             "unexpected capabilities",
         )
         return await self.stopped(call)
@@ -439,7 +439,7 @@ class Inspection:
             await app.request(
                 "initialize",
                 {
-                    "clientInfo": {"name": "flexsim_inspection", "version": "0.3.1"},
+                    "clientInfo": {"name": "flexsim_inspection", "version": "0.4.0"},
                     "capabilities": {
                         "experimentalApi": True,
                         "explicitGatewayOauth": True,

@@ -16,6 +16,11 @@
 | invalid_input、verification_failed | 核對類別、屬性名、值域、模型時間單位和 history。不要用直接寫 Tree Node 的方式強行修改。 |
 | unsupported_table_data、table_changed | 遇到複合格、程式格或表格已變動時停止。重新讀表核對型別、尺寸和標頭。 |
 | 統計缺漏或為零 | 核對物件類型、最後統計重設與實際停止時間。查 Source 到達模式、下游埠和 UseTransport。沒有已離站件時平均停留時間為 null。 |
+| AssignLabels 被拒或缺少標籤參數 | 以實際連線的能力清單為準。重開 Codex 更新輸入規格，以 start.bat 另開副本，查 Bridge 9、flow_assign_labels 及 flow_label_decision。既有活動若 label_managed=0，保留原狀。 |
+| 零值分流不符 | 核對兩端使用完全相同的標籤名稱，值須為數字。缺值與字串「0」都不等於數字 0。重讀兩個出口的編號、目標及 tokens_in。 |
+| 找不到腳本工具 | 確認 doctor 顯示 109 個工具，完整重開 Codex，用 start.bat 另開副本，連線後核對 Bridge 8 以上與 script_edit。 |
+| invalid_preview 或 script_changed | 先回讀現值和活動編號。預覽只保留最新一筆，10 分鐘後失效，須重新預覽並核對。若剛才逾時，請先確認實際變更。 |
+| original_too_large 或 request_too_large | 原程式或新內容超過可安全往返的上限。保留原值，不分段覆寫。 |
 | FlexScript 問題 | 先呼叫 flexsim_check_model_flexscript，再查看 FlexSim Compiler Console。只會送出檢查，無法由 valid=null 判定編譯成功。詳見 Skill 的 debugging.md。 |
 | Codex 沒有工具 | 開新對話後再查，核對 doctor.bat 和 codex mcp get flexsim。若使用非互動 codex exec，可能回報 interactive approval is unavailable in exec mode。請用可確認工具請求的互動對話。 |
 

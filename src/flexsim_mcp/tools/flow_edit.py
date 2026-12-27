@@ -7,6 +7,7 @@ from pydantic import Field
 from ..client import verify
 from ..protocol import BridgeError
 from ..validation import Name, check_name
+from .flow_labels import guard_assignment
 
 NodeID = Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)]
 Delay = Annotated[float, Field(strict=True, ge=0, le=1e12, allow_inf_nan=False)]
@@ -46,6 +47,7 @@ def register(tool, client):
             if op == "rename_process_flow_node":
                 if node["type"] in {"DisplayBlock", "Unknown"}:
                     raise BridgeError("unsupported_activity")
+                guard_assignment(node, client.version)
                 expected = node | {"name": args["other"]}
             elif op == "set_process_flow_delay":
                 if node["type"] != "Delay" or node.get("delay_kind") != "constant":

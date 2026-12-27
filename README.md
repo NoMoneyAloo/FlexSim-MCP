@@ -1,12 +1,54 @@
 # FlexSim MCP 本機建模助手
 
-此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。v0.3.1 共 93 個工具。
+此版本適用 Windows 11 x64、Autodesk FlexSim 2027.0.4（27.0.4.456）及 Codex CLI 0.177.4。Codex 以 stdio 啟動本機 Python MCP，透過 FlexSim 的訊息迴圈操作正在顯示的模型。v0.4.0 共 109 個工具，沿用 v0.3.1 安裝器。
+
+## v0.4.0 倉儲配置與流程建模
+
+[下載 v0.4.0 原始碼 ZIP](https://github.com/NoMoneyAloo/FlexSim-MCP/archive/refs/tags/v0.4.0.zip) · [安裝與升級](docs/INSTALLATION.md) · [工具索引](docs/TOOLS.md) · [驗收紀錄](docs/TEST_REPORT.md)
+
+本次整合 v0.3.1 之後的更新。可用 MCP 建立和修改 Process Flow、預覽與還原 FlexScript、設定 Token 標籤與分支，以及配置空貨架、查核實體庫存和建立雙向直軌。倉儲操作的範例見[倉儲指引](skills/flexsim/references/storage.md)。發行內容為本機 MCP、Bridge、安裝工具及操作文件，不含使用者模型。
+
+在固定目錄執行 `install.bat` 後重開 Codex，從桌面捷徑另開可信模型副本。連線並確認 `server_build` 和 `bridge_build` 均為 `0.4.0`、`bridge_version` 為 `11`。更新不會替換執行中視窗的 Bridge。
+
+## v0.3.7 修改貨架規格
+
+Bridge 11 可透過 `flexsim_configure_layout` 設定空貨架的深度和每跨每層的格數。先確認 `rack_dimensions=true`，另存並重設後核對單格尺寸與容量。詳見[倉儲指引](skills/flexsim/references/storage.md)。
+
+## v0.3.6 量測倉庫、配置儲格與追蹤板號
+
+Bridge 10 新增五個工具。可以量測世界外框、調整空貨架及平面暫存區的原生儲格、批次定位、建立雙向直軌，並以實體板號核對格位。TaskExecuter 新增 OnReset 欄位。詳見[倉儲操作](skills/flexsim/references/storage.md)和[實機驗收](docs/TEST_REPORT.md)。
+
+## v0.3.5 設定 Token 數值標籤並分流
+
+可建立原生 `AssignLabels`，替進入活動的 Token 設定一個固定數值，再由 `Decide` 比對標籤。設定出口 2 為命中埠時，相等走出口 2，缺值或不相等走出口 1。支援零值，無須撰寫程式。既有自訂標籤活動受保護。原生 `PushToList`、`PullFromList` 尚未開放建立。
+
+完整退出再開啟 Codex，用 `start.bat` 另開可信副本，確認 Bridge 9 及兩個標籤能力。詳見[指令範例](docs/USAGE.md)、[工具參數](docs/TOOLS.md)、[能力缺口](docs/MCP_GAPS.md)與[實機驗收](docs/TEST_REPORT.md)。
+
+## v0.3.4 讀寫及還原 FlexScript
+
+可以讓 Codex 查看物件事件、時間公式與 Process Flow 活動的程式，建立 CustomCode，並用 Token 標籤控制 Decide 分支。先列出支援欄位，預覽完整程式差異及語法檢查結果，確認後才寫入並回讀。保留原始碼、數值或原本未設定的事件狀態，供同一工作階段還原。
+
+完整退出並重開 Codex。用 `start.bat` 另開可信的模型副本，確認 Bridge 8 以上、`script_edit=true`，模型停止於時間 0。可以說「只在指定副本列出所有 CustomCode，讀取其中一段，預覽加入中文註解的差異，先不要寫入。」詳見[可改欄位](docs/TOOLS.md)和[操作範例](docs/USAGE.md)。
+
+## v0.3.3 建立、分流及修改 Process Flow
+
+可建立獨立的 General 流程，新增雙出口 Decide，依固定出口或模型時間分流。支援多路匯入、斷開指定連線、保留出口編號改接下游，以及確認後刪除已斷開的活動和空圖。先閱讀[可操作的活動與連線限制](docs/TOOLS.md)及[指令範例](docs/USAGE.md)。
+
+安裝或更新後完整退出並重開 Codex。用 `start.bat` 另開可信副本，在新對話確認 Bridge 7 以上及 `flow_graph=true`。新建輸出埠需要模型中已有可用的普通 Process Flow 連線樣板。現有視窗可保留原狀。
+
+## v0.3.2 在 Process Flow 新增活動與連線
+
+在已有的流程圖內新增 InterArrivalSource、Delay 與 Sink，再用節點編號和名稱連成單向流程。支援相鄰的堆疊連線。間隔配置可使用模型內現有的普通連線作為樣板。詳細條件見[工具索引](docs/TOOLS.md)和[操作範例](docs/USAGE.md)。
+
+從 `start.bat` 或捷徑另開信任的模型副本，並開啟 Codex 新對話。確認 Bridge 6 以上、`flow_build` 為 true，且模型已停止於時間 0。已經開啟的舊版視窗會保留其原有 Bridge。新活動不會自動執行或存檔。
+
+可以對 Codex 說「只操作我指定的副本。在既有的一般 Process Flow 中選一處空白，堆疊新增每 10 秒產生一個 Token 的來源、兩段各 2 秒的延遲及 Sink，依順序連接並回讀驗證。先不要執行或存檔。」
 
 ## v0.3.1 修改模型資源
 
 新增 13 個編輯工具。可改模型參數、建立與改名群組及全域清單、調整群組成員、增減清單項目、修改流程與節點名稱、設定固定 Delay，以及交換 Decide 的兩個輸出。詳見[編輯範圍](docs/TOOLS.md)和[使用範例](docs/USAGE.md)。
 
-從新版捷徑開啟可信副本，再開 Codex 新對話。明確選取視窗並確認 `bridge_version` 為 5、`resource_edits` 包含所需操作。編輯要求模型停止，除清單項目外還需模型時間為 0。工具先記錄原值，再修改並另行回讀。它們不會自動重設或存檔。
+從新版捷徑開啟可信副本，再開 Codex 新對話。明確選取視窗並確認 `bridge_version` 至少為 5、`resource_edits` 包含所需操作。編輯要求模型停止，除清單項目外還需模型時間為 0。工具先記錄原值，再修改並另行回讀。它們不會自動重設或存檔。
 
 可對 Codex 說「只操作指定副本。先核對參數表中的每小時訂單量，如果是 100 就改成 120，否則保留原值。回讀核對，不要重設、執行或存檔。」
 
@@ -32,8 +74,8 @@
 
 透過 `flexsim_get_capabilities` 確認 `bridge_version` 至少為 3。資源庫有 39 種可建立的類別，支援原生到達排程，以及先預覽再確認的有限移除。新模型可使用兩個有實機驗收的案例，詳見[操作與實測結果](docs/SCENARIOS.md)。
 
-- [A／B／C 產線](examples/MCP_job_shop.fsm) 由 Flow Control 根據產品工序派工，20 件均於時間零投入。平均週期為 274.75 秒。
-- [5 × 4 AGV 路網](examples/MCP_agv_grid.fsm) 有 31 條雙向路徑，單車完成 20 次取貨及卸貨，每站停留 3 秒。
+- A／B／C 產線 由 Flow Control 根據產品工序派工，20 件均於時間零投入。平均週期為 274.75 秒。
+- 5 × 4 AGV 路網 有 31 條雙向路徑，單車完成 20 次取貨及卸貨，每站停留 3 秒。
 
 ## 已驗證的產線
 
@@ -45,11 +87,11 @@ Source1 → Queue1 → Processor1 → Processor2 → Processor3 → Sink1。首�
 | 10、15、12 | 1,918 | 239.75 | Processor2 |
 | 10、18、12，由 Codex 自然語言修改 | 1,598 | 199.75 | 18 秒站為理論限制 |
 
-可用 [驗收模型](logs/實機%20驗收/MCP_Validated.fsm) 重跑第二組。另存模型不會保存完整模擬檢查點，重開後時間為 0。原始統計請看 [驗收摘要](logs/e2e/20261215_012324_1a25b9af/summary.json)。
+另存模型不會保存完整模擬檢查點，重開後時間為 0。可查閱[實測摘要](docs/TEST_REPORT.md#驗收摘要)。
 
 ## 使用邊界
 
-- 頂層 39 種類別支援放置。Source、Queue、Processor、Sink 另支援一般物流連線、數值屬性、純量標籤、統計及小型 Global Tables。未支援任意程式執行、Trigger 修改或自動讀取編譯器歷史訊息。
+- 頂層 39 種類別支援放置。Source、Queue、Processor、Sink 另支援一般物流連線、數值屬性、純量標籤、統計及小型 Global Tables。Bridge 8 支援指定 Trigger 和程式欄位。沒有任意指令執行入口，也無法自動讀取編譯器歷史訊息。
 - 修改會直接影響執行中的模型。一般編輯不自動覆寫模型檔。若需要另存，明確要求另存至新檔，FlexSim 會改變目前存檔位置，後續需重新選取實例。原值紀錄無法替代完整模型備份。
 - 只使用信任的模型和自訂程式碼。Reset 和 Run 可能觸發該模型原本的程式。每次寫入完成後檢查回讀。逾時先查狀態，不要直接重試。
 - `doctor.bat` 檢查執行環境與連線。首次安裝或更新用 `install.bat`。安裝程式保留既有環境及無關設定。當前機器已安裝。

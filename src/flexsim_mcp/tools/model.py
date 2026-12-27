@@ -22,7 +22,9 @@ def register(tool, client):
     @tool
     def flexsim_list_objects(offset: Offset = 0, limit: Page = 50) -> dict:
         """Page through top-level 3D objects, coordinates, ranked ports, properties and labels."""
-        return client.request("list", offset=offset, limit=limit)
+        page = client.request("list", offset=offset, limit=limit)
+        end = offset + len(page["objects"])
+        return page | {"offset": offset, "next_offset": end if end < page["total"] else None}
 
     @tool
     def flexsim_find_object(name: Name) -> dict:

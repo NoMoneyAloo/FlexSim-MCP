@@ -211,6 +211,88 @@
                             if(act.dataType==4 && classobject(act)){
                                 string activityType=classobject(act).name;
                                 rec["type"]=activityType;
+                                Object activityShape=act;
+                                rec["x"]=activityShape.location.x;
+                                rec["y"]=activityShape.location.y;
+                                rec["height"]=activityShape.size.y;
+                                if(activityType=="InterArrivalSource"){
+                                    treenode gap=act.find(">variables/interArrivalTime");
+                                    treenode firstArrival=act.find(">variables/arrivalAtTimeZero");
+                                    if(gap && gap.dataType==1)rec["inter_arrival_time"]=gap.value;
+                                    if(firstArrival && firstArrival.dataType==1)rec["arrival_at_time_zero"]=firstArrival.value;
+                                }
+                                if(activityType=="Delay" || activityType=="Sink" || activityType=="InterArrivalSource"){
+                                    treenode activeInstances=act.find(">stats/instances");
+                                    if(activeInstances && activeInstances.subnodes.length){
+                                        int validCounts=1;
+                                        double nHere=0;
+                                        double nIn=0;
+                                        for(int a1=1;a1<=activeInstances.subnodes.length;a1++){
+                                            treenode block=activeInstances.subnodes[a1];
+                                            treenode contents=block.find("content");
+                                            treenode arrivals=block.find("input");
+                                            if(!arrivals || arrivals.dataType!=7 ||
+                                                (activityType=="Delay" && (!contents || contents.dataType!=7))){
+                                                validCounts=0;
+                                                break;
+                                            }
+                                            if(activityType=="Delay")nHere+=contents.value;
+                                            nIn+=arrivals.value;
+                                        }
+                                        if(validCounts){
+                                            if(activityType=="Delay")rec["token_count"]=nHere;
+                                            rec["tokens_in"]=nIn;
+                                        }
+                                    }
+                                }
+                                if(activityType=="AssignLabels"){
+                                    treenode labelActivity=act;
+                                    // @flow_labels
+                                    rec["label_managed"]=managedLabel;
+                                    if(managedLabel){
+                                        rec["label_name"]=labelKey.value;
+                                        rec["label_value"]=labelNumber.value;
+                                    }
+                                }
+                                if(activityType=="CustomCode"){
+                                    treenode scriptContent=act.find(">variables/codeNode");
+                                    rec["code_empty"]=(scriptContent && scriptContent.dataType==2
+                                        && !scriptContent.subnodes.length && scriptContent.value=="");
+                                }
+                                if(activityType=="Decide"){
+                                    treenode choice=act.find(">variables/decision");
+                                    if(choice && choice.dataType==1 && !choice.subnodes.length){
+                                        rec["decision_port"]=choice.value;
+                                    }else if(choice && choice.dataType==2 && choice.value==labelDecisionCode
+                                        && switch_flexscript(choice,-1) && choice.subnodes.length==3){
+                                        treenode fieldName=choice.find("mcpLabel");
+                                        treenode fieldValue=choice.find("mcpValue");
+                                        treenode fieldPort=choice.find("mcpPort");
+                                        if(fieldName && fieldName.dataType==2 && !fieldName.subnodes.length
+                                            && fieldValue && fieldValue.dataType==1 && !fieldValue.subnodes.length
+                                            && fieldPort && fieldPort.dataType==1 && !fieldPort.subnodes.length
+                                            && (fieldPort.value==1 || fieldPort.value==2) && fabs(fieldValue.value)<=1e12){
+                                            string decisionName=fieldName.value;
+                                            if(decisionName.length<=64 && decisionName.search(/^[A-Za-z_][A-Za-z0-9_]*$/)==1
+                                                && decisionName.search(/[^A-Za-z0-9_]/)==-1
+                                                && !reservedTokenFields.includes("|"+decisionName.toLowerCase()+"|")){
+                                                rec["decision_port"]=fieldPort.value;
+                                                rec["decision_label"]=decisionName;
+                                                rec["decision_value"]=fieldValue.value;
+                                            }
+                                        }
+                                    }else if(choice && choice.dataType==2){
+                                        // Recognize only the exact typed rule installed by the builder.
+                                        treenode cut=choice.find("mcpTime");
+                                        if(cut && cut.dataType==1 && cut.value>0 && cut.value<=1e9){
+                                            string prefix="return Model.time < "+string.fromNum(cut.value,0);
+                                            if(choice.value==prefix+" ? 1 : 2;")rec["decision_port"]=1;
+                                            if(choice.value==prefix+" ? 2 : 1;")rec["decision_port"]=2;
+                                            if(choice.value==prefix+" ? 1 : 2;" || choice.value==prefix+" ? 2 : 1;")
+                                                rec["decision_time"]=cut.value;
+                                        }
+                                    }
+                                }
                                 if(activityType=="Delay"){
                                     treenode durationNode=act.find(">variables/delayTimeNode");
                                     rec["delay_kind"]="unsupported";

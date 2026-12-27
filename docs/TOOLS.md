@@ -1,6 +1,6 @@
 # MCP 工具索引
 
-共 93 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
+共 109 個工具。參數後的 ? 表示可省略，實際型別與預設值由 MCP tools/list 提供。工具成功回應含 operation_id、ok、data 與 error。輸入格式錯誤可能由 SDK 先回報 isError。一般讀寫失敗看 error.code 及操作識別碼。
 
 Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_type。舊 Bridge 可放置 Source、Queue、Processor、Sink。支援的固定值依物件類別選用 InterArrivalTime、TimeZeroArrival、ProcessTime、SetupTime、MaxContent、UseTransport、SendToPort。ArrivalStyle 由專用工具切換。輸出埠 0 表示使用可用埠規則，指定正整數前查實際連線。分頁 offset 從 0 起，limit 為 1 至 100。物件埠與表格列欄從 1 起。表格限制與 CSV 格式詳見 [表格規則](../skills/flexsim/references/global-tables.md)。
 
@@ -15,6 +15,86 @@ Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_ty
 | `flexsim_get_version()` | 查詢 Windows 安裝登錄的執行檔與 Build |
 | `flexsim_get_status()` | 讀取執行旗標、時間單位、暖機與停止時間 |
 | `flexsim_get_capabilities()` | 檢查 Bridge 版本與實際支援邊界 |
+
+## Bridge 11 貨架規格
+
+`flexsim_configure_layout` 在 `rack_dimensions=true` 時支援空 Rack 的 `storage.depth` 與 `storage.slots_per_bay`。後者將每跨寬度均分為 1 至 20 格。跨數乘層數再乘每跨格數不得超過 1,000。重建前確認空倉，完成後回讀底面中心、尺寸及原生容量。
+
+## Bridge 10 倉儲及幾何
+
+| 工具 | 用途 |
+|---|---|
+| `flexsim_get_geometry(name?,offset?,limit?)` | 量測位置、尺寸、旋轉及世界外框，列出原生儲格容量與使用情形 |
+| `flexsim_get_storage_contents(name,offset?,limit?)` | 查實體貨物、預約、虛擬紀錄及所在格位 |
+| `flexsim_get_layout(names)` | 批次查底面中心、尺寸、網格與重設旗標或軌道端點 |
+| `flexsim_configure_layout(items)` | 時間零時調整佈局，重建空儲格需明確確認 |
+| `flexsim_create_guideways(segments)` | 時間零時建立水平、平行座標軸的雙向 AGV 直軌 |
+
+批次上限 32 件，逐筆驗證，可能部分完成。參數及範例見[倉儲指引](../skills/flexsim/references/storage.md)。TaskExecuter 可列出 OnReset 供腳本工具處理。物件與連線分頁新增 next_offset。
+
+## Bridge 9 指派及比對 Token 標籤
+
+使用現有的 `flexsim_create_process_flow_activity`，傳入流程 `name`、唯一的 `activity_name`、畫布座標 `x`、`y` 和下表參數。先明確連線，確認模型停止於時間 0，並核對能力。新增的節點尚未接線。
+
+| activity_type | 必要能力 | 參數與行為 |
+|---|---|---|
+| `AssignLabels` | `flow_assign_labels` | `label_name` 與 `label_value` 都必填。替進入活動的 Token 寫入一個固定數值。可接一個下游 |
+| `Decide` | `flow_label_decision` | `decision_label` 與 `decision_value` 成對提供，不能併用 `decision_time`。數值相等走 `decision_port`（1 或 2，預設 1），不相等、缺少標籤或非數值走另一埠 |
+
+標籤名稱長 1 至 64 字元，開頭用英文字母或底線，後續可加數字。不得與 Token 屬性或方法同名，保留字比對不限大小寫。值為 −10¹² 至 10¹² 的有限數，包括 0。請以相同拼法指派與比對，避免依賴浮點計算的近似相等。
+
+用 `flexsim_get_process_flow` 核對 `label_managed=1`、標籤名稱與數值，再按讀回的 ID 連線。自訂或已變更結構的指派會顯示 `label_managed=0`，不允許透過上述建圖工具改名、接線或刪除。Decide 依接線順序建立埠 1、2，兩個都接妥才執行。範例見[建圖指引](../skills/flexsim/references/flow-build.md)。
+
+## Bridge 8 編輯 FlexScript
+
+明確連線後檢查 `script_edit=true`。預覽、寫入和復原都要求停止於時間 0。只使用可信程式，先在獨立副本驗證。
+
+| 工具和參數 | 用途與限制 |
+|---|---|
+| `flexsim_list_scripts(name, scope?, offset?, limit?)` | 預設 object 查頂層物件，flow 查一張流程圖。沿 next_offset 分頁取得欄位、類別及活動識別，不傳回程式全文 |
+| `flexsim_get_script(name, property_name, node_id?, expected_name?)` | 讀取程式 source、數值 value 或未設定事件。舊版 Bridge 保留兩個參數的讀取方式 |
+| `flexsim_preview_script(name, property_name, source, node_id?, expected_name?)` | 用含參數宣告的完整 source 取代整欄，先檢查語法與差異。預覽不改寫目標。核對 valid、diff、target、source_sha256，失敗時沒有可用的 preview_id |
+| `flexsim_set_script(preview_id, confirm)` | 確認後提交最新預覽，限用一次，10 分鐘後失效。先比對現況並保存歷程，再寫入及另行讀回。檢查 verified，保留 history_id |
+| `flexsim_restore_script(history_id, confirm)` | 在同一工作階段、同一代模型且目前值相符時還原前值。保留原先數字、程式開關及未設定事件的狀態。還原本身也會建立歷程 |
+
+流程的 name 是流程名稱，另傳 node_id 和 expected_name 指定活動。CustomCode 可用 Code，Delay 用 DelayTime，Decide 用 Decision，InterArrivalSource 用 InterArrivalTime。可用 `flexsim_create_process_flow_activity` 建立空白 CustomCode，再按上表編輯，連線規則同 Delay。刪除前必須斷開連線且程式為空。
+
+Source、Queue、Processor、Sink 可編輯列出的時間、選埠及事件欄位，例如 Processor 的 ProcessTime 和 OnProcessFinish。TaskExecuter、VisualTool 和原生活動也能列出已啟用 FlexScript 的單值欄位。僅處理清單中可直接定位的欄位，不接受樹路徑、受保護欄位、含子節點的公式、DLL 或 C++。詳見[事件對照及復原條件](../skills/flexsim/references/flexscript.md)。
+
+source 上限 24,000 字元，JSON 跳脫後含目標資訊的參數不得超過 29,500 字元，中文及多行程式可能較早達上限。原值過大會拒絕覆寫。confirm 需明確傳布林 true。程式可能在模型事件發生時執行，語法預檢無法保證執行結果。工具不會自動 Reset、Run 或儲存。切換或另存模型會使舊歷程失效。逾時先回讀，切勿重送。
+
+## Bridge 7 建圖、分支、斷線與刪除
+
+核對 `flow_graph=true`，明確連線至目標模型並確認已停止於時間 0。新圖的內建 Displays 會占用一個節點編號。編號隨刪除而改變，操作前要重新讀取最新節點和連線。每次成功修改均會回傳 verified 和 history。失敗應先讀回現況，不自動重試。
+
+| 工具 | 說明 |
+|---|---|
+| `flexsim_create_process_flow(name)` | 建立名稱唯一的 General 流程及一個執行個體 |
+| `flexsim_delete_process_flow(name, confirm)` | 明確確認後只刪空白 General。保留含活動、連線或 Displays 子物件的圖 |
+| `flexsim_delete_process_flow_activity(name, node_id, expected_name, confirm)` | 明確確認後刪除一個名稱唯一、未連線的受支援活動。重新查詢其餘 ID |
+| `flexsim_disconnect_process_flow_activities(name, source_id, target_id, expected_source, expected_target)` | 核對後僅斷開指定邊。若斷開 Decide 的第一條輸出，原第二條會移到第一位 |
+| `flexsim_reconnect_process_flow_activities(name, source_id, target_id, expected_source, expected_target, new_target_id, expected_new_target)` | 同圖內改接新下游，保留出口順序。來源和舊、新目的地均須與最新讀取相符 |
+
+兩個刪除工具的 confirm 必須為布林 true。它們不會清除其他圖或活動，不解析自訂程式中的名稱引用，請先確認沒有外部依賴。修改前請保留獨立副本。
+
+下列兩個原有工具的 Bridge 7 用法也有擴充。
+
+- `flexsim_create_process_flow_activity` 的 activity_type 可填 Decide。可選 decision_port 為 1 或 2，預設 1。若提供 decision_time（1 至 1,000,000,000 的整數），在該模型時間之前走指定埠，到達門檻起走另一埠。讀取既有公式不會求值。
+- `flexsim_connect_process_flow_activities` 可從 InterArrivalSource、Delay 或 Decide 接到 Delay、Decide 或 Sink。Decide 依順序建立兩個出口。可多路經 port 匯入同一節點，Token 各自通過。不可合流至已有 next 前驅的節點。涉及 Decide 的新邊都用 port。禁止跨圖、重複、自連與形成迴圈。
+- 新建 port 需有下述普通樣板。帶標題、鎖定物件或控制點的複雜連線不會被斷開或改接。先完成兩條分支再 Reset，避免 Token 到達尚未連妥的出口。
+
+## Bridge 6 新增流程活動與連線
+
+兩個工具均要求已明確連線、模型時間 0 且停止。先核對 `flexsim_get_capabilities` 的 `flow_build`、`flow_activity_types` 及 `resource_edits`。name 是既有流程名稱。
+
+| 工具 | 說明 |
+|---|---|
+| `flexsim_create_process_flow_activity(name, activity_type, activity_name, x, y, delay?, inter_arrival_time?, arrival_at_time_zero?)` | 新增未連接的單一活動。InterArrivalSource 需要正數間隔，時間 0 是否首次到達預設為 true。Delay 需要非負的固定延遲。Sink 不帶時間設定。活動名需唯一 |
+| `flexsim_connect_process_flow_activities(name, source_id, target_id, expected_source, expected_target)` | 用節點編號及精確原名核對兩端。從 InterArrivalSource 或 Delay 接到 Delay 或 Sink。拒絕已有輸出的起點、已有輸入的終點、自連、迴圈和過期名稱 |
+
+`flexsim_get_process_flow` 會回傳節點的畫布座標 x、y 和高度 height。兩個活動的 x 相同，且目標 y 等於來源 y 加 height 時，以 next 形式堆疊。不同位置使用輸出埠連線，需模型內有相容且沒有名稱、標題、控制點或鎖定物件的現有連線作樣板。找不到樣板時回傳 connector_template_missing，保留已新增的活動。沒有自動搬移、刪除、覆蓋或重試。
+
+讀取節點可查看支援的固定間隔、首次到達設定及統計。Delay 的 token_count 表示目前停留數，Sink 的 tokens_in 表示累計抵達量。多個執行個體會加總，統計尚未初始化時省略欄位。詳見[流程建構指引](../skills/flexsim/references/flow-build.md)。
 
 ## Bridge 5 模型資源編輯
 
@@ -145,7 +225,6 @@ Bridge 3 可建立 39 類，請從資源庫選用標記為可建立的 object_ty
 | 工具和參數 | 用途與限制 |
 |---|---|
 | `flexsim_save_model_as_copy(confirm_change_active_path)` | 另存完整模型至新檔，須明確傳 true，會切換路徑且後續寫入需重新連線 |
-| `flexsim_get_script(name, property_name)` | 原樣讀取支援屬性的程式文字，不能執行 |
 | `flexsim_get_errors(limit?)` | 列出本機 MCP 和 Bridge 近期操作錯誤，未讀取 FlexSim 主控台 |
 | `flexsim_check_model_flexscript()` | 將目前模型送交 FlexSim fscheckall，結果由編譯器主控台顯示 |
 

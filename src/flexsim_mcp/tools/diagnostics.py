@@ -11,7 +11,6 @@ from pydantic import Field
 from ..client import verify
 from ..config import ROOT, RUNTIME
 from ..protocol import BridgeError
-from ..validation import Name
 
 
 def register(tool, client):
@@ -45,14 +44,6 @@ def register(tool, client):
             "reconnect_required_for_edits": True,
             "generation": after["generation"],
         }
-
-    @tool
-    def flexsim_get_script(name: Name, property_name: Name) -> dict:
-        """Read a code-valued supported property verbatim, e.g. SendToPort. Does not run code or read triggers."""
-        value = client.object(name)["properties"].get(property_name)
-        if not isinstance(value, str):
-            raise BridgeError("not_a_script_property")
-        return {"name": name, "property": property_name, "source": value}
 
     @tool
     def flexsim_get_errors(limit: Annotated[int, Field(ge=1, le=100)] = 20) -> dict:

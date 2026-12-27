@@ -21,4 +21,5 @@
 
 - next 表示區塊內的下一活動，port 表示明確輸出分支，保留埠號。target 為空時不要猜測目的地。
 - List 節點看 list_scope。global 才能用 list_name 對照全域清單，local 只報告流程內宣告，unresolved 表示尚未確認。即使同名也不能代換。
+- Bridge 9 對 AssignLabels 回傳 label_managed。為 1 時查看 label_name 和 label_value，為 0 或缺少欄位時保留既有活動，不推測其指派內容。Decide 同時帶有 decision_label、decision_value 和 decision_port 時，表示依數值相等分流。值為 0 仍是有效設定。詳見[建圖指引](flow-build.md)。
 - 描述結構時不推定實際 Token 路線、子流程跳轉、判斷式或自訂程式執行結果。

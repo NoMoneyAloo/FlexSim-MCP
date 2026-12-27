@@ -70,5 +70,10 @@ def register(tool, client):
     def flexsim_get_connections(offset: Offset = 0, limit: Page = 100) -> dict:
         """List directed flow links, paginated by source object. Port ranks start at one."""
         page = client.request("list", offset=offset, limit=limit)
-        links = edges(page.pop("objects"))
-        return page | {"connections": links, "offset": offset}
+        sources = page.pop("objects")
+        end = offset + len(sources)
+        return page | {
+            "connections": edges(sources),
+            "offset": offset,
+            "next_offset": end if end < page["total"] else None,
+        }

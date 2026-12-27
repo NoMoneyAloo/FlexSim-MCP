@@ -1,6 +1,6 @@
 import psutil
 
-from ..client import V5_WRITE
+from ..client import V5_WRITE, V6_WRITE, V7_WRITE
 from ..config import installation
 from ..protocol import BridgeError, exchange, instances
 from ..validation import BASE_KINDS, CLASS_PATHS
@@ -67,18 +67,84 @@ def register(tool, client):
         version = state.get("bridge_version", 1) if state else None
         extended = version is not None and version >= 2
         recipes = version is not None and version >= 3
+        build = version is not None and version >= 6
+        graph = version is not None and version >= 7
+        scripting = version is not None and version >= 8
+        token_labels = version is not None and version >= 9
+        edits = set(V5_WRITE) if version is not None and version >= 5 else set()
+        activities = []
+        if build:
+            edits.update(V6_WRITE)
+            activities.extend(["InterArrivalSource", "Delay", "Sink"])
+        if graph:
+            edits.update(V7_WRITE)
+            activities.append("Decide")
+        if scripting:
+            activities.append("CustomCode")
+        if token_labels:
+            activities.append("AssignLabels")
         return {
             "classes": list(CLASS_PATHS if recipes else BASE_KINDS),
-            "server_build": "0.3.1",
-            "resource_edits": sorted(V5_WRITE)
-            if version is not None and version >= 5
+            "server_build": "0.4.0",
+            "rack_dimensions": version is not None and version >= 11,
+            "geometry": version is not None and version >= 10,
+            "storage_contents": version is not None and version >= 10,
+            "storage_grid": version is not None and version >= 10,
+            "layout": version is not None and version >= 10,
+            "guideways": version is not None and version >= 10,
+            "script_edit": scripting,
+            "script_tools": [
+                "list_scripts",
+                "get_script",
+                "preview_script",
+                "set_script",
+                "restore_script",
+            ]
+            if scripting
             else [],
+            "script_limits": {
+                "scope": "listed leaf fields in Process Flow and supported top-level objects",
+                "requires": "stopped at time zero, one reviewed preview, explicit confirmation",
+                "validation": "isolated syntax preflight, not runtime behavior",
+                "triggers": (
+                    "Source, Queue, Processor, Sink and TaskExecuter OnReset; list exact fields first"
+                    if version >= 10
+                    else "Source, Queue, Processor, Sink; list exact fields first"
+                ),
+                "restore": "history ID in same session and model generation",
+                "preview_seconds": 600,
+            }
+            if scripting
+            else None,
+            "flow_build": build,
+            "flow_graph": graph,
+            "flow_assign_labels": token_labels,
+            "flow_label_decision": token_labels,
+            "flow_activity_types": activities,
+            "resource_edits": sorted(edits),
             "resource_edit_limits": {
                 "requires_stopped": True,
                 "time_zero_except_list_entries": True,
                 "list_entries": "global General, no fields or pending backorders",
                 "parameters": "stored numbers, integers and booleans only",
                 "process_flow": "rename, constant Delay and two-output Decide order",
+                "flow_creation": "General only" if graph else None,
+                "flow_removal": "confirmed empty General flow or disconnected supported activity"
+                if graph
+                else None,
+                "flow_branch": "two Decide ports, fixed, model-time switch or numeric Token label equality"
+                if token_labels
+                else "two Decide ports, fixed or model-time switch"
+                if graph
+                else None,
+                "flow_assign_labels": "one managed Token label, ASCII identifier up to 64 characters excluding Token members, constant number from -1e12 to 1e12"
+                if token_labels
+                else None,
+                "flow_connections": "stacked or plain ports, merges, disconnect and redirect; no cycles"
+                if graph
+                else "linear chains, stacked or plain connector"
+                if version >= 6
+                else None,
             }
             if version is not None and version >= 5
             else {},
@@ -114,7 +180,7 @@ def register(tool, client):
             "requires_explicit_connect_for_edits": True,
             "unsupported": [
                 "arbitrary_flexscript",
-                "trigger_edit",
+                *([] if scripting else ["trigger_edit"]),
                 "compiler_console",
                 *(
                     []

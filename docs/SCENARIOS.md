@@ -6,7 +6,7 @@
 
 ## 多產品工序與週期
 
-[開啟前可先複製的模型](../examples/MCP_job_shop.fsm) · [逐件實測 CSV](../examples/CycleStats.csv)
+[逐件實測 CSV](../examples/CycleStats.csv)
 
 模型使用原生 Source Arrival Schedule，第 0 秒投料。每道工序從 Flow Control 送往同編號 Buffer，再進入 Workstation，加工完成後回到 Flow Control。共 11 個物件、14 條 A 連線，Flow Control 實際進出各 90 次。產品別取自實際到達的貨件名稱。Cycle Time 取 Sink1 OnEntry 時間減 Source1 OnExit 時間，包含排隊。20 件的實測出發時間都為 0。
 
@@ -20,7 +20,7 @@
 
 ## 5 × 4 單車循環
 
-[AGV 路網模型](../examples/MCP_agv_grid.fsm) · [每站卸貨時間、速度及存量 CSV](../examples/AGV_stops.csv)
+[每站卸貨時間、速度及存量 CSV](../examples/AGV_stops.csv)
 
 31 條雙向路段、20 個控制點、20 個 Queue、1 個綁定 AGV 導航器的 TaskExecuter。間距為 4 個模型長度單位。實跑後確認 20 條 Location 關聯、62 個有向鄰接、380 個有向異點組合均有可用成本。初建未完成導航初始化時不以成本數字判定連通性。
 
@@ -37,7 +37,7 @@
 
 ## 證據與重現
 
-正式安裝目錄有 [Codex 回讀](../logs/v3_9473f2de72/codex.json)、[工序實跑](../logs/v3_9473f2de72/results.jsonl) 及 [AGV、排程、資源庫、清空和自訂工序](../logs/v3_bd3b302492/results.jsonl) 的完整紀錄。這些原始紀錄只存在本機，不包含在發行壓縮檔。壓縮檔附有 獨立模型範例、重開後實測 CSV 及 JSON。範例保存在模擬時間 0，讀取新結果前須重跑。兩個模型均包含封裝的 FlexScript 事件邏輯。
+發行包提供實測 CSV 和 [JSON 摘要](../examples/results.json)。模型、原始呼叫紀錄與本機工作階段檔案不隨附。
 
 開發者可從已安裝的專案根目錄執行以下命令。只有雜湊符合的空白驗收檔會用作範本。測試建立新檔與獨立程序，僅對取得控制代碼的測試子程序做清理。一般使用直接從桌面捷徑開始。
 
@@ -49,4 +49,4 @@
 
 ## 仍有限制
 
-固定範本可以掛載事件監聽器。一般 Trigger 編輯、任意腳本執行與編譯器主控台回讀未開放。只靠送出編譯檢查不能聲稱通過。清空僅支援合資格的獨立物件，不會執行 New 或重設模型。無法排除外部腳本的所有引用，無自動復原。已開啟且未載入 Bridge 的視窗無法直接接管。
+固定範本可以掛載事件監聽器。Bridge 8 開放指定欄位的 Trigger 編輯，詳見[工具索引](TOOLS.md)。任意腳本執行與編譯器主控台回讀未開放。只靠送出編譯檢查不能聲稱通過。清空僅支援合資格的獨立物件，不會執行 New 或重設模型。無法排除外部腳本的所有引用，無自動復原。已開啟且未載入 Bridge 的視窗無法直接接管。

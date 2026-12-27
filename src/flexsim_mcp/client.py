@@ -17,6 +17,18 @@ def verify(condition, **details):
         )
 
 
+V10_READ = {"geometry", "layout_read", "storage_contents"}
+V10_WRITE = {"layout_set", "guideway_create"}
+V8_READ = {"list_scripts", "read_script"}
+V8_WRITE = {"preview_script", "write_script"}
+V7_WRITE = {
+    "create_process_flow",
+    "delete_process_flow",
+    "delete_process_flow_activity",
+    "disconnect_process_flow_activities",
+    "reconnect_process_flow_activities",
+}
+V6_WRITE = {"create_process_flow_activity", "connect_process_flow_activities"}
 V5_WRITE = {
     "create_global_list",
     "rename_global_list",
@@ -35,6 +47,19 @@ V5_WRITE = {
 V4_READ = {"inspect_parameters", "inspect_groups", "inspect_lists", "inspect_flows"}
 V3_READ = {"library", "preview_remove", "get_schedule", "agv_status"}
 V3_WRITE = {"remove", "set_schedule", "arrival_mode", "job_shop", "agv_grid"}
+
+
+def _requires_flow_labels(op, params):
+    # Older Bridges silently interpret a label-based Decide as a fixed port.
+    if op == "create_process_flow_activity":
+        fields = {"label_name", "label_value", "decision_label", "decision_value"}
+        return params.get("key") == "AssignLabels" or not fields.isdisjoint(params)
+    if op in V6_WRITE or op in V7_WRITE or op == "rename_process_flow_node":
+        return any(
+            params.get(field) == "AssignLabels"
+            for field in ("node_type", "source_type", "target_type", "new_target_type")
+        )
+    return False
 
 
 class Client:
@@ -79,7 +104,7 @@ class Client:
 
     def request(self, op, **params):
         with self.lock:
-            mutation = op not in V4_READ | V3_READ and op not in (
+            mutation = op not in V10_READ | V8_READ | V4_READ | V3_READ and op not in (
                 "status",
                 "list",
                 "stats",
@@ -93,7 +118,20 @@ class Client:
             if not self.info:
                 self.connect(None, explicit=False)
             if (
-                (self.version < 5 and op in V5_WRITE)
+                (
+                    self.version < 11
+                    and op == "layout_set"
+                    and any(
+                        set(entry.get("storage") or {}) & {"depth", "slots_per_bay"}
+                        for entry in params.get("items", [])
+                    )
+                )
+                or (self.version < 10 and op in V10_READ | V10_WRITE)
+                or (self.version < 9 and _requires_flow_labels(op, params))
+                or (self.version < 8 and op in V8_READ | V8_WRITE)
+                or (self.version < 7 and op in V7_WRITE)
+                or (self.version < 6 and op in V6_WRITE)
+                or (self.version < 5 and op in V5_WRITE)
                 or (self.version < 4 and op in V4_READ)
                 or (self.version < 3 and op in V3_READ | V3_WRITE)
             ):

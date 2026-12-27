@@ -27,7 +27,11 @@ def bridge_source(name):
     code = source(name)
     if name == "worker.fs":
         fragments = (
+            "geometry",
+            "layout",
+            "scripts",
             "resource_names",
+            "flow_build",
             "flow_edit",
             "group_edit",
             "list_edit",
@@ -41,6 +45,7 @@ def bridge_source(name):
         code = code.replace(
             "    // @operations", "\n".join(source(op + ".fs") for op in fragments)
         )
+        code = code.replace("            // @flow_links", source("flow_links.fs"))
         for marker, field, values in (
             ("__CREATE_KEYS__", "cls", CLASS_PATHS),
             ("__MOVE_PATHS__", "libPath", CLASS_PATHS.values()),
@@ -49,6 +54,9 @@ def bridge_source(name):
                 f"{field}=={json.dumps(key)}" for key in values
             )
             code = code.replace(marker, allowed)
+    # Expand the same guard for standalone inspection and the assembled worker.
+    if "// @flow_labels" in code:
+        code = code.replace("// @flow_labels", source("flow_labels.fs"))
     return code
 
 

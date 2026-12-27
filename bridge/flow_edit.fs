@@ -30,6 +30,11 @@
                    || classobject(activity).name!=expectedType)err="flow_changed";
                 else if(op=="rename_process_flow_node"){
                     if(!otherName.length || expectedType=="DisplayBlock")err="unsupported_activity";
+                    if(expectedType=="AssignLabels"){
+                        treenode labelActivity=activity;
+                        // @flow_labels
+                        if(!managedLabel)err="unsupported_activity";
+                    }
                     for(int k=1;k<=flowRoot.subnodes.length;k++){
                         if(flowRoot.subnodes[k].name==otherName)err="duplicate_name";
                     }

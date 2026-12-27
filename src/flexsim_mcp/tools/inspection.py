@@ -95,5 +95,5 @@ def register(tool, client):
     def flexsim_get_process_flow(
         name: Name, offset: Offset = 0, limit: Page = 50
     ) -> dict:
-        """Page through direct Process Flow nodes, List bindings, next and output edges. IDs are local ranks, not names or permanent IDs."""
+        """Read direct flow nodes, List bindings and edges. Bridge 6 adds canvas coordinates and available aggregate tokens_in and Delay token_count. Bridge 7 reads fixed Decide ports and managed time switches. Bridge 9 reports managed AssignLabels (label_managed, label_name, label_value) and Decide equality rules (decision_label, decision_value, decision_port) without evaluating expressions. IDs are local ranks. Refresh before editing."""
         return fetch("inspect_flows", "nodes", offset, limit, name=name)

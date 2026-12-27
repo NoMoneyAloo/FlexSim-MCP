@@ -36,14 +36,31 @@ result["generation"] = revision.value;
 if (realtime(0) > req["expires"]) err = "expired";
 else if (op != "hello" && revision.value != req["generation"]) err = "model_changed";
 else if (!toolsRoot) err = "no_active_model";
-result["bridge_version"]=5;
-result["bridge_build"]="0.3.1";
+result["bridge_version"]=11;
+result["bridge_build"]="0.4.0";
+// Public Token members in the 27.0.4 FlexScript API, case-insensitive.
+string reservedTokenFields="|activity|childrank|children|entrytime|id|instance|labels|labelproperties|parent|processflow|name|stopcount|color|release|setcolor|setshape|stop|resume|byid|create|";
+// Identical compiled program for every numeric comparison. Parameters stay in
+// typed data nodes, never in source text. A missing label must not be asserted.
+string labelDecisionCode="Token incomingToken=param(3);"
+    +"treenode ruleNode=incomingToken.activity.find(\">variables/decision\");"
+    +"string lookupName=ruleNode.find(\"mcpLabel\").value;"
+    +"int matchPort=ruleNode.find(\"mcpPort\").value;"
+    +"treenode entryNode=incomingToken.labels[lookupName];"
+    +"if(entryNode && entryNode.dataType==1 && entryNode.value==ruleNode.find(\"mcpValue\").value)return matchPort;"
+    +"return 3-matchPort;";
+int scriptRead=(op=="list_scripts" || op=="read_script");
+int scriptWrite=(op=="preview_script" || op=="write_script");
+int linkFlow=(op=="connect_process_flow_activities" || op=="disconnect_process_flow_activities"
+    || op=="reconnect_process_flow_activities");
+int buildFlow=(linkFlow || op=="create_process_flow" || op=="delete_process_flow"
+    || op=="create_process_flow_activity" || op=="delete_process_flow_activity");
 int editFlow=(op=="rename_process_flow" || op=="rename_process_flow_node" || op=="set_process_flow_delay" || op=="swap_process_flow_outputs");
-int editResource=(editFlow || op=="create_global_list" || op=="rename_global_list" || op=="rename_group" || op=="set_model_parameter" || op=="create_group" || op=="add_group_member" || op=="remove_group_member" || op=="push_list_entry" || op=="remove_list_entry");
-int inspectOp=(op=="set_model_parameter" || op=="inspect_parameters" || op=="inspect_groups" || op=="inspect_lists" || op=="inspect_flows");
+int editResource=(scriptWrite || buildFlow || editFlow || op=="create_global_list" || op=="rename_global_list" || op=="rename_group" || op=="set_model_parameter" || op=="create_group" || op=="add_group_member" || op=="remove_group_member" || op=="push_list_entry" || op=="remove_list_entry");
+int inspectOp=(scriptRead || op=="set_model_parameter" || op=="inspect_parameters" || op=="inspect_groups" || op=="inspect_lists" || op=="inspect_flows");
 int tableOp=(op=="tables" || op=="read_table" || op=="create_table" || op=="write_table");
-int readOnly = !editResource && (inspectOp || op=="get_schedule" || op=="preview_remove" || op=="library" || op=="agv_status" || op=="hello" || op=="status" || op=="list" || op=="stats" || op=="tables" || op=="read_table");
-int control = (editResource || inspectOp || op=="job_shop" || op=="agv_grid" || op=="agv_status" || op=="preview_remove" || op=="remove" || op=="library" || tableOp || op=="check_model" || op=="backup" || op=="stop" || op=="reset" || op=="go" || op=="until" || op=="stop_time");
+int readOnly = !editResource && (op=="storage_contents" || op=="geometry" || op=="layout_read" || inspectOp || op=="get_schedule" || op=="preview_remove" || op=="library" || op=="agv_status" || op=="hello" || op=="status" || op=="list" || op=="stats" || op=="tables" || op=="read_table");
+int control = (op=="layout_read" || op=="layout_set" || op=="guideway_create" || editResource || inspectOp || op=="job_shop" || op=="agv_grid" || op=="agv_status" || op=="preview_remove" || op=="remove" || op=="library" || tableOp || op=="check_model" || op=="backup" || op=="stop" || op=="reset" || op=="go" || op=="until" || op=="stop_time");
 if (!readOnly && op!="stop" && getrunstate()) err="simulation_running";
 Object obj = NULL;
 Object other = NULL;
