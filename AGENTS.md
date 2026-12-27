@@ -10,6 +10,7 @@
 
 ## 每次更新都要留下 Git 紀錄
 
+- 版本更新說明放在 [GitHub Releases](https://github.com/NoMoneyAloo/FlexSim-MCP/releases) 的對應版本。尚未發布的內容使用草稿。README 只保留發行頁連結，不逐版列出變更，專案內不另建開發紀錄檔。
 - 修改前在本專案根目錄檢查 `git status --short`，辨識使用者既有變更。每完成一項可獨立驗證的更新，執行相關檢查，檢視差異，只暫存該次修改的檔案或區塊。保留他人已暫存與未暫存的內容。
 - 驗證後為該次更新建立一筆本機 Git commit。用繁體中文簡述改動及原因，提交說明記錄測試結果與未驗證項目。完成後檢查工作目錄並回報 commit 短雜湊。若沒有檔案變更，不建立空白提交。若無法安全分離變更或提交失敗，保留現況並說明原因。
 - 如 Git 未設定作者身分，Codex 的提交可使用單次命令 `git -c user.name=Codex -c user.email=codex@localhost commit`。不修改全域 Git 設定。發行新版時依 pyproject.toml 建立對應的 vX.Y.Z 附註標籤，不移動既有標籤。
